@@ -1,4 +1,4 @@
-// Checks one made-up partner site: its network, what it shares with Leave Word, its
+// Checks one fictional partner site: its network, what it shares with Leave Word, its
 // claim check against its own records, and its confirm window. No AI model is called.
 // Run from the leaveword folder: node --test "sites/<partner>/tests/*.test.mjs"
 import assert from "node:assert/strict";
@@ -263,7 +263,7 @@ test("the confirm window says what will happen, then Done", async () => {
   assert.match(text(box), /Done/);
 });
 
-test("a case with a demo run number is accepted; other case numbers are not", () => {
+test("a case with a run number is accepted; other case numbers are not", () => {
   fresh();
   const records = new Records();
   for (const ok of ["LW-2026-0147", "LW-2026-0147-R1", "lw-2026-0147-r2", "LW-2026-0147-R9999"]) {
@@ -329,7 +329,7 @@ test("no partner code sends the browser to another page", async () => {
   }
 });
 
-test("this site's own Reset this demo link clears only this site", async () => {
+test("this site's own Reset link clears only this site", async () => {
   fresh();
   new Records().carryOut({ ...GOOD, wish: WISH });
   globalThis.localStorage.setItem("leaveword", "untouched");
@@ -337,7 +337,25 @@ test("this site's own Reset this demo link clears only this site", async () => {
   assert.deepEqual(new Records().state.done, {});
   assert.equal(globalThis.localStorage.getItem("leaveword"), "untouched");
   globalThis.localStorage.removeItem("leaveword");
-  assert.match(await readFile(new URL("../index.html", import.meta.url), "utf8"), />Reset this demo</);
+  assert.match(await readFile(new URL("../index.html", import.meta.url), "utf8"), /<button id="reset" class="link">Reset<\/button>/);
+});
+
+test("no demo labels: one footer line says the site is fictional", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes(`<span class="fiction">${CONFIG.name} is fictional, created for Leave Word.</span>`));
+  assert.equal(html.match(/fictional/gi).length, 1, "Only the footer line should say fictional.");
+  assert.ok(html.includes(`<span class="tagline">${CONFIG.tagline}</span>`));
+  fresh();
+  globalThis.location.hash = "#leaveword=" + encodeURIComponent(JSON.stringify({ ...GOOD, wish: WISH }));
+  render();
+  const shown = [html, document.getElementById("view").innerHTML, JSON.stringify(new Records().account()), JSON.stringify(CONFIG.wishes), JSON.stringify(CONFIG.details)];
+  globalThis.location.hash = "";
+  const manifest = JSON.parse(await readFile(new URL("../agent-manifest.json", import.meta.url), "utf8"));
+  const network = JSON.parse(await readFile(new URL(`../${CONFIG.network}.network.json`, import.meta.url), "utf8"));
+  shown.push(JSON.stringify(manifest), network.tools.find((t) => t.name === CONFIG.front).instructions);
+  for (const text of shown) {
+    assert.doesNotMatch(text, /made[ -]up|for the leave word demo|\bdemo\b/i, "A demo label is still shown.");
+  }
 });
 
 test("card headings start at the top of the card, here and on Leave Word", async () => {

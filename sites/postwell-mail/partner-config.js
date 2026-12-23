@@ -1,10 +1,11 @@
-// Made-up settings for this partner site, written by tools/build-partners.mjs.
+// Settings for this fictional partner site, written by tools/build-partners.mjs.
 export const CONFIG = {
   "dir": "postwell-mail",
   "network": "postwell_mail",
   "front": "postwell_mail_assistant",
   "name": "Postwell Mail",
   "kind": "email",
+  "tagline": "Email that lasts",
   "things": "email inboxes and help for families after a death",
   "port": 8093,
   "color": "#9a3f12",
@@ -25,14 +26,14 @@ export const CONFIG = {
     ],
     [
       "Plan",
-      "Postwell Basic (made up)"
+      "Postwell Basic"
     ]
   ],
   "notice": {
     "caseNumber": "LW-2026-0147",
     "certificateRef": "DC-5531-88",
     "received": "2 December 2026",
-    "from": "Eastmere Civil Registry (made up)"
+    "from": "Eastmere Civil Registry"
   },
   "wishes": [
     {

@@ -1,4 +1,4 @@
-// This partner's made-up records of Maya's account, and the rules for a Leave Word
+// This partner's fictional records of Maya's account, and the rules for a Leave Word
 // request. No page code here: the page, its assistant, the bridge's hidden frame and the
 // confirm window all use this one file, so they follow one set of rules.
 import { CONFIG } from "./partner-config.js";
@@ -23,7 +23,7 @@ export class Records {
     this.state = this.load();
   }
 
-  // Requests done, by Leave Word case number, so each replay of the demo is separate.
+  // Requests done, by Leave Word case number, so each replay is separate.
   load() {
     let saved = null;
     try {
@@ -37,8 +37,8 @@ export class Records {
     return { done };
   }
 
-  // Leave Word's case on file, or the same case with a demo run number, such as
-  // LW-2026-0147-R2: each "Start the demo over" in Leave Word starts a new run.
+  // Leave Word's case on file, or the same case with a run number, such as
+  // LW-2026-0147-R2: each "Start over" in Leave Word starts a new run.
   static caseMatches(caseNumber) {
     const base = CONFIG.notice.caseNumber;
     return caseNumber === base || new RegExp(`^${base}-R[1-9][0-9]{0,3}$`).test(caseNumber);

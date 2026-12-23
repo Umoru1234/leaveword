@@ -1,9 +1,9 @@
-# Fernhill Bank (made up)
+# Fernhill Bank (fictional)
 
-A made-up bank site for the Leave Word demo. Built by `tools/build-partners.mjs`
+A fictional bank site, created for Leave Word. Built by `tools/build-partners.mjs`
 from `partners-src/`: change the source there and build again, not these files.
 
-- Its own page shows Maya Lindqvist's made-up account record and the death notice on file.
+- Its own page shows Maya Lindqvist's account record and the death notice on file.
 - Its own assistant can read the record, check a Leave Word death claim, and carry out
   one of Maya's wishes after the visitor confirms in this site's dialog.
 - It shares two actions with Leave Word only (`http://127.0.0.1:8091`), through

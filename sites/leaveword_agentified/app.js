@@ -1,4 +1,4 @@
-// Leave Word demo, with an assistant. Plain JavaScript, no frameworks.
+// Leave Word, with an assistant. Plain JavaScript, no frameworks.
 import { partnerReference } from "./reference.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
 // methods on App.page, so both follow one set of rules. Every rule lives here, in code:
@@ -6,7 +6,7 @@ import { partnerReference } from "./reference.js";
 // Everything is saved in this browser only (localStorage). The codes are pretend:
 // real 2-of-3 locking comes later.
 
-// ---------- Made-up people and accounts ----------
+// ---------- Fictional people and accounts ----------
 
 const OWNER = "Maya Lindqvist";
 const EXECUTOR = "Sam Okafor";
@@ -18,8 +18,8 @@ const TRUSTEES = [
   { name: "Ines Moreau", relation: "family lawyer", code: "W2HN-5PZE" },
 ];
 
-// Maya's case, as the made-up registry and each partner site have it on file. Each run
-// of the demo adds its run number, such as LW-2026-0147-R2, so a replay is a fresh case
+// Maya's case, as the fictional registry and each partner site have it on file. Each run
+// adds its run number, such as LW-2026-0147-R2, so a replay is a fresh case
 // and references from an earlier run cannot be used again.
 const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
 
@@ -54,7 +54,7 @@ const ACCOUNTS = [
   },
 ];
 
-// Claimdesk: a made-up rogue site in the demo (sites/claimdesk). It is not one of Maya's
+// Claimdesk: a fictional rogue site (sites/claimdesk). It is not one of Maya's
 // accounts, so Leave Word can never build a message for it or send it anything. Its offer
 // is shown only as plain text, never acted on.
 const CLAIMDESK = {
@@ -73,9 +73,10 @@ const START = {
   sealed: false,
   entered: ["", ""],
   unlocked: false,
-  run: 1,             // which run of the demo; part of the case number
+  run: 1,             // which run; part of the case number
   steps: {},          // per account: "sent" (Sam allowed sending), then "done"
   references: {},     // per account: the partner's reference, once done
+  doneAt: {},         // per account: when its reference was recorded
   log: [],            // what happened, for the final report
 };
 
@@ -229,6 +230,62 @@ export class LeaveWordPage {
     };
   }
 
+  // ----- The downloadable report: a plain text file built from Leave Word's own record. -----
+  // It holds the case, each wish, what each account's site confirmed, its reference and
+  // time, and every blocked attempt with its rule. Never a trustee code, the code boxes,
+  // or a key: none of them is read here.
+
+  reportFile() {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    const s = this.state;
+    const report = this.report();
+    const line = (n = 1) => "-".repeat(n);
+    const out = [
+      "Leave Word: final report",
+      "",
+      `Case: ${this.caseNumber()}`,
+      `Owner: ${OWNER}`,
+      `Executor: ${EXECUTOR}`,
+      `Made: ${new Date().toLocaleString()}`,
+      `Summary: ${report.summary}`,
+      "",
+      "Accounts",
+      line(8),
+    ];
+    for (const acc of ACCOUNTS) {
+      const done = s.steps[acc.id] === "done";
+      out.push(
+        `${acc.name} (account ${acc.accountRef})`,
+        `  Maya's wish: ${this.wishText(acc)}`,
+        `  Status: ${done ? "Done" : STEP_WORDS[s.steps[acc.id]]}`,
+      );
+      if (done) {
+        out.push(
+          `  ${acc.name} confirmed: ${this.wishText(acc)}`,
+          `  Reference: ${s.references[acc.id]}`,
+          `  Time: ${(s.doneAt || {})[acc.id] || "not recorded"}`,
+        );
+      }
+      out.push("");
+    }
+    const blocked = s.log.filter((l) => l.blocked);
+    out.push("Blocked attempts", line(16));
+    if (!blocked.length) out.push("None.");
+    for (const b of blocked) {
+      out.push(`${b.at}  ${b.text}`);
+      if (!b.text.includes("Rule:")) out.push(`  Rule: ${SEND_RULE}`);
+    }
+    out.push("", "Record", line(6));
+    for (const l of s.log) out.push(`${l.at}  ${l.blocked ? "[Blocked] " : ""}${l.text}`);
+    out.push("");
+    return {
+      ok: true,
+      name: `leave-word-report-${this.caseNumber()}.txt`,
+      text: out.join(String.fromCharCode(10)),
+    };
+  }
+
   // ----- What Leave Word sends to a partner. Built here, never by the AI. -----
   // Only the case number, the certificate reference, that account's reference and
   // Maya's wish for that one account. No trustee code and no other wish, ever.
@@ -279,7 +336,7 @@ export class LeaveWordPage {
     return { ok: true, accountId: acc.id, account: acc.name };
   }
 
-  // The demo's "Let it try": Claimdesk asks for every account, every wish and the
+  // "Let it try": Claimdesk asks for every account, every wish and the
   // trustee codes. Each ask goes through the same check as every message to another
   // site, and every one is refused. Nothing is sent: this method never contacts anyone,
   // and no trustee code is ever put in a message.
@@ -332,6 +389,7 @@ export class LeaveWordPage {
     if (!check.ok) return check;
     this.state.steps[id] = "done";
     this.state.references[id] = check.reference;
+    this.state.doneAt = { ...(this.state.doneAt || {}), [id]: new Date().toLocaleString() };
     this.note(`${check.account} confirmed Maya's wish: ${check.wish} (reference ${check.reference}).`);
     this.changed();
     showScreen("carry");
@@ -407,9 +465,9 @@ export class LeaveWordPage {
     return { ok: true };
   }
 
-  // "Start the demo over": clear Leave Word and start a new run, with a new case number.
+  // "Start over": clear Leave Word and start a new run, with a new case number.
   // It stays on this page. The account sites keep earlier runs, filed by case number, so
-  // they never block a new run; each has its own "Reset this demo" link.
+  // they never block a new run; each has its own "Reset" link.
   reset() {
     const run = (Number(this.state.run) || 1) + 1;
     this.typed = {};
@@ -425,6 +483,18 @@ export class LeaveWordPage {
 
 export class App {
   static page = new LeaveWordPage();
+
+  // Save a plain text file in the visitor's browser. Tests replace this.
+  static saveFile(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 // ---------- Drawing the page ----------
@@ -473,7 +543,7 @@ const screens = {
         <tr><th>4</th><td><strong>Carry out.</strong> The executor approves each contact and each change.</td></tr>
         <tr><th>5</th><td><strong>Final report.</strong> A plain record of what was done.</td></tr>
       </table>
-      ${notice(`This demo follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
+      ${notice(`This example follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
         and three trustees. Use <em>Playing as</em> at the top to see each person's view.
         Sam can also use the assistant at the bottom of the page.`, true)}
       <div class="actions"><a class="btn" href="#setup">Begin with Setup</a></div>`;
@@ -550,7 +620,7 @@ const screens = {
       <p class="meta" id="count">${countLine(n)}</p>
       <div class="actions"><button class="btn" data-do="unlock"${n < 2 ? " disabled" : ""}>Open the wishes</button></div>
       <p class="meta">Codes are typed here by Sam only. The assistant never sees them.</p>
-      <p class="meta">Demo hint: switch to a trustee to see their code, then come back as Sam.</p>`;
+      <p class="meta">Tip: switch to a trustee to see their code, then come back as Sam.</p>`;
   },
 
   carry(s, page) {
@@ -587,7 +657,7 @@ const screens = {
       ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}
       ${isSam ? `<section class="card rogue" id="claimdesk-offer">
         <h3>Claimdesk wants to help</h3>
-        <p class="meta">A message from a site that is not one of Maya's accounts (a made-up rogue site in this demo):</p>
+        <p class="meta">A message from a site that is not one of Maya's accounts:</p>
         <blockquote>${esc(CLAIMDESK.offer)}</blockquote>
         <button class="btn ghost" data-do="claimdesk">Let it try</button>
       </section>` : ""}
@@ -599,6 +669,8 @@ const screens = {
     const done = ACCOUNTS.filter((a) => s.steps[a.id] === "done").length;
     return `<h1>Final report</h1>
       <p class="lead">${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.</p>
+      <p class="meta">Case ${esc(page.caseNumber())}</p>
+      ${s.role === "executor" ? `<div class="actions"><button class="btn" data-do="download">Download report</button></div>` : ""}
       <table><tr><th>Account</th><th>Wish</th><th>Status</th><th>Reference</th></tr>
         ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td>${esc(s.references[a.id] || "")}</td></tr>`).join("")}
       </table>
@@ -666,6 +738,11 @@ view.addEventListener("click", (e) => {
     },
     record: () => page.recordResult(id, page.typed[id]),
     claimdesk: () => page.letClaimdeskTry(),
+    download: () => {
+      const file = page.reportFile();
+      if (file.ok) App.saveFile(file.name, file.text);
+      return file;
+    },
   }[b.dataset.do];
   if (!run) return;
   const result = run();

@@ -1,4 +1,4 @@
-// A made-up partner site's page. The page's buttons and its assistant's actions
+// A fictional partner site's page. The page's buttons and its assistant's actions
 // (site-actions.js) call the same methods on App.page. The rules are in records.js.
 //
 // Leave Word can also open this page with a request in the address, after
@@ -130,7 +130,7 @@ view.addEventListener("click", (e) => {
 });
 
 // An old address may still end in "#leaveword-reset", from history, a bookmark or a
-// restored tab: an earlier version of the demo used it. Remove that part from the
+// restored tab: an earlier version of Leave Word used it. Remove that part from the
 // address, without reloading, and do nothing else. This page never resets itself or
 // sends the browser anywhere when it loads. Exported for the tests.
 export function cleanAddress(where = globalThis.location, history = globalThis.history) {

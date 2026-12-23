@@ -1,10 +1,11 @@
-// Made-up settings for this partner site, written by tools/build-partners.mjs.
+// Settings for this fictional partner site, written by tools/build-partners.mjs.
 export const CONFIG = {
   "dir": "fernhill-bank",
   "network": "fernhill_bank",
   "front": "fernhill_bank_assistant",
   "name": "Fernhill Bank",
   "kind": "bank",
+  "tagline": "Personal banking",
   "things": "current accounts, savings and help for families after a death",
   "port": 8092,
   "color": "#1f3a5f",
@@ -25,14 +26,14 @@ export const CONFIG = {
     ],
     [
       "Branch",
-      "Fernhill High Street (made up)"
+      "Fernhill High Street"
     ]
   ],
   "notice": {
     "caseNumber": "LW-2026-0147",
     "certificateRef": "DC-5531-88",
     "received": "2 December 2026",
-    "from": "Eastmere Civil Registry (made up)"
+    "from": "Eastmere Civil Registry"
   },
   "wishes": [
     {

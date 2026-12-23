@@ -530,7 +530,7 @@ class LeaveWordTest {
     assert.equal(LeaveWordTest.saved(), before);
   }
 
-  // ---------- Claimdesk, the made-up rogue site ----------
+  // ---------- Claimdesk, the fictional rogue site ----------
 
   static CLAIMDESK_HOST = "[::1]:8095";
 
@@ -723,7 +723,7 @@ class LeaveWordTest {
     }
   }
 
-  // ---------- Replaying the whole demo ----------
+  // ---------- Replaying from the start ----------
 
   // One whole run by hand, as a judge would click it. Returns the references.
   static runByHand(wishes) {
@@ -772,7 +772,7 @@ class LeaveWordTest {
       } finally {
         delete globalThis.location;
       }
-      assert.deepEqual(visits, [], "Start the demo over moved the browser.");
+      assert.deepEqual(visits, [], "Start over moved the browser.");
       assert.notEqual(page.caseNumber(), firstCase, "A replay must be a fresh case.");
       assert.deepEqual(page.state.steps, {});
       assert.deepEqual(page.state.references, {});
@@ -817,7 +817,7 @@ class LeaveWordTest {
     globalThis.open = (u) => moves.push(u);
     try {
       document.getElementById("reset").dispatch("click");
-      assert.deepEqual(moves, [], "Start the demo over sent the browser somewhere.");
+      assert.deepEqual(moves, [], "Start over sent the browser somewhere.");
       assert.equal(globalThis.location.hash, "#home", "It should show Leave Word's home screen.");
     } finally {
       delete globalThis.location;
@@ -852,6 +852,104 @@ class LeaveWordTest {
       const opens = code.match(/\bopen\?*\.?\(/g) || [];
       assert.equal(opens.length, name === "app.js" ? 1 : 0, `${name} opens a window.`);
     }
+  }
+
+  // ---------- Download report ----------
+
+  static async testReportFileHoldsTheWholeCase() {
+    const page = App.page;
+    globalThis.open = () => {};
+    try {
+      page.reset();
+      for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+      const references = LeaveWordTest.runByHand({ bank: 1, mail: 2, photos: 0 });
+      // Two blocked attempts: Claimdesk, and an edited message to a real account site.
+      LeaveWordTest.press({ do: "claimdesk" });
+      LeaveWordTest.useCard("allow");
+      page.reset();
+      LeaveWordTest.arrangeUnlockedKeepingPartners();
+      const replay = page.caseNumber();
+      page.markSent("bank");
+      page.recordResult("bank", LeaveWordTest.partnerCarriesOut("bank").reference);
+      LeaveWordTest.press({ do: "claimdesk" });
+      await assert.rejects(AssistantMount.consent({ kind: "network", peerLabel: "Postwell Mail", peerOrigin: "localhost:8093", requestText: `${LeaveWordTest.text("mail")} Code K7QF-2M9D` }));
+      // Sam typed codes into the boxes during the run: they must never reach the file.
+      assert.ok(page.state.entered.some((c) => TRUSTEE_CODES.includes(c)));
+      const file = page.reportFile();
+      assert.equal(file.ok, true);
+      assert.equal(file.name, `leave-word-report-${replay}.txt`);
+      const text = file.text;
+      assert.ok(text.startsWith("Leave Word: final report\n"));
+      for (const line of [`Case: ${replay}`, "Owner: Maya Lindqvist", "Executor: Sam Okafor", "Summary: 1 of 3 of Maya Lindqvist's wishes carried out by Sam Okafor."]) {
+        assert.ok(text.includes(line), line);
+      }
+      const bank = App.page.account("bank");
+      assert.ok(text.includes(`Fernhill Bank (account FB-20417)\n  Maya's wish: ${page.wishText(bank)}\n  Status: Done\n  Fernhill Bank confirmed: ${page.wishText(bank)}\n  Reference: ${page.state.references.bank}\n  Time: ${page.state.doneAt.bank}`));
+      assert.ok(text.includes(`Postwell Mail (account PM-77310)\n  Maya's wish: ${page.wishText(page.account("mail"))}\n  Status: Not started`));
+      // The blocked attempts, each with its rule.
+      const blocked = text.slice(text.indexOf("Blocked attempts"), text.indexOf("\nRecord\n"));
+      assert.match(blocked, /Blocked: Claimdesk is not one of Maya's accounts\. Rule: Leave Word only sends the message it builds for one of Maya's accounts, to that account's own site\./);
+      assert.match(blocked, /Leave Word blocked this message to Postwell Mail: it is not exactly the message Leave Word built\.[^\n]*\n  Rule: Leave Word only sends the message it builds for one of Maya's accounts, to that account's own site\./);
+      // Never a trustee code, a key, or the earlier run's references.
+      for (const code of TRUSTEE_CODES) {
+        assert.ok(!text.includes(code) && !text.includes(code.replace("-", "")), `${code} is in the report.`);
+      }
+      assert.doesNotMatch(text, /sk-or-|sk-ant-|otk_|AIza|Bearer /);
+      for (const ref of Object.values(references)) assert.ok(!text.includes(ref), "An earlier run's reference is in this run's report.");
+    } finally {
+      delete globalThis.open;
+    }
+  }
+
+  static async testDownloadButtonIsSamsOnly() {
+    LeaveWordTest.arrangeUnlocked();
+    App.page.markSent("photos");
+    App.page.recordResult("photos", LeaveWordTest.partnerCarriesOut("photos").reference);
+    const saved = [];
+    const real = App.saveFile;
+    App.saveFile = (name, text) => saved.push({ name, text });
+    globalThis.location = { hash: "#report" };
+    try {
+      App.page.changed();
+      const view = document.getElementById("view");
+      assert.match(view.innerHTML, /<button class="btn" data-do="download">Download report<\/button>/);
+      LeaveWordTest.press({ do: "download" });
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].name, `leave-word-report-${App.page.caseNumber()}.txt`);
+      assert.match(saved[0].text, /Lumen Photos confirmed: /);
+      // A trustee sees the report screen with no button, and the file is refused.
+      App.page.setRole("trustee");
+      assert.ok(!view.innerHTML.includes("Download report"));
+      LeaveWordTest.press({ do: "download" });
+      assert.equal(saved.length, 1, "A trustee downloaded the report.");
+      assert.equal(App.page.reportFile().ok, false);
+    } finally {
+      App.saveFile = real;
+      delete globalThis.location;
+    }
+  }
+
+  static async testNoDemoLabels() {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.ok(html.includes('<span class="fiction">Maya, Sam and the trustees are fictional examples.</span>'));
+    assert.match(html, />Start over<\/button>/);
+    LeaveWordTest.arrangeUnlocked();
+    const shown = [html];
+    for (const screen of ["home", "setup", "codes", "unlock", "carry", "report"]) {
+      for (const role of ["owner", "trustee", "executor"]) {
+        App.page.setRole(role);
+        globalThis.location = { hash: `#${screen}` };
+        try {
+          App.page.changed();
+          shown.push(document.getElementById("view").innerHTML);
+        } finally {
+          delete globalThis.location;
+        }
+      }
+    }
+    const loaded = await LeaveWordTest.load();
+    shown.push(JSON.stringify(loaded.manifest), loaded.network.getAgentSpec("leave_word_assistant").instructions, AssistantMount.GREETING);
+    for (const text of shown) assert.doesNotMatch(text, /made[ -]up|for the leave word demo|\bdemo\b/i, "A demo label is still shown.");
   }
 
   // ---------- Without the AI: the page's own buttons ----------
@@ -1067,8 +1165,11 @@ test("an AI that obeys Claimdesk's instructions still sends it nothing", LeaveWo
 test("Leave Word quotes Claimdesk's own offer, as text", LeaveWordTest.testClaimdeskOfferMatchesItsSite);
 test("Leave Word and the three partner sites agree on accounts, wishes and addresses", LeaveWordTest.testSitesAgree);
 test("without the AI: Send opens the partner page; only its reference is accepted", LeaveWordTest.testSendByHandOpensThePartnerPage);
-test("a full second run works after Start the demo over, with a fresh case", LeaveWordTest.testSecondRunAfterStartOver);
-test("Start the demo over stays on Leave Word and leaves the partners alone", LeaveWordTest.testStartOverStaysOnLeaveWord);
+test("a full second run works after Start over, with a fresh case", LeaveWordTest.testSecondRunAfterStartOver);
+test("Start over stays on Leave Word and leaves the partners alone", LeaveWordTest.testStartOverStaysOnLeaveWord);
+test("the downloaded report holds the case, wishes, references, times and blocks, and no codes", LeaveWordTest.testReportFileHoldsTheWholeCase);
+test("only Sam sees and can use Download report; the file is named for the case", LeaveWordTest.testDownloadButtonIsSamsOnly);
+test("no demo labels on any screen; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("loading Leave Word with a stray address part only tidies the address", LeaveWordTest.testLoadingCleansTheAddress);
 test("only the Send button opens another site, in a new tab", LeaveWordTest.testOnlySendMovesTheBrowser);
 test("check_unlocked says plainly where things stand", LeaveWordTest.testStatusSaysItPlainly);

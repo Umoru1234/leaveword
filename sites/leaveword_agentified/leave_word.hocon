@@ -28,7 +28,7 @@
         "version": 1
     },
 
-    # The three made-up account sites, by their exact network URLs, as named on the
+    # The three account sites, by their exact network URLs, as named on the
     # consent card. Served on this machine only; replace with https URLs before hosting.
     "link_labels": {
         "http://localhost:8092/fernhill_bank": "Fernhill Bank",

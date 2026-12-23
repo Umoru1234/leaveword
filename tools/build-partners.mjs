@@ -20,7 +20,7 @@ const STUBS = ["stub_dialog.mjs", "stub_document.mjs", "stub_element.mjs", "stub
 
 function fill(text, p) {
   const map = {
-    NAME: p.name, KIND: p.kind, THINGS: p.things, COLOR: p.color, SOFT: p.soft,
+    NAME: p.name, KIND: p.kind, TAGLINE: p.tagline, THINGS: p.things, COLOR: p.color, SOFT: p.soft,
     NETWORK: p.network, FRONT: p.front, ACCOUNT_REF: p.accountRef,
   };
   const out = text.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => {
@@ -37,7 +37,7 @@ function manifest(p) {
     name: p.network,
     front_man: p.front,
     hocon: `./${p.network}.network.json`,
-    description: `Shows ${p.holder}'s made-up ${p.kind} account record, checks a Leave Word death claim against it, and carries out one of Maya's wishes after you confirm on this site.`,
+    description: `Shows ${p.holder}'s ${p.kind} account record, checks a Leave Word death claim against it, and carries out one of Maya's wishes after you confirm on this site.`,
   });
   const hocon = readFileSync(path.join(SRC, "network.hocon"), "utf8");
   const queries = JSON.parse(/"sample_queries": (\[[\s\S]*?\])/.exec(fill(hocon, p))[1]);
@@ -53,12 +53,12 @@ function manifest(p) {
 }
 
 function readme(p) {
-  return `# ${p.name} (made up)
+  return `# ${p.name} (fictional)
 
-A made-up ${p.kind} site for the Leave Word demo. Built by \`tools/build-partners.mjs\`
+A fictional ${p.kind} site, created for Leave Word. Built by \`tools/build-partners.mjs\`
 from \`partners-src/\`: change the source there and build again, not these files.
 
-- Its own page shows Maya Lindqvist's made-up account record and the death notice on file.
+- Its own page shows Maya Lindqvist's account record and the death notice on file.
 - Its own assistant can read the record, check a Leave Word death claim, and carry out
   one of Maya's wishes after the visitor confirms in this site's dialog.
 - It shares two actions with Leave Word only (\`${LEAVE_WORD_ORIGIN}\`), through
@@ -92,7 +92,7 @@ for (const p of PARTNERS) {
   for (const f of STUBS) cpSync(path.join(SKILL, "templates", "tests", f), path.join(out, "tests", f));
   writeFileSync(path.join(out, `${p.network}.hocon`), fill(readFileSync(path.join(SRC, "network.hocon"), "utf8"), p));
   writeFileSync(path.join(out, "partner-config.js"),
-    `// Made-up settings for this partner site, written by tools/build-partners.mjs.\nexport const CONFIG = ${JSON.stringify({ ...p, leaveWordOrigin: LEAVE_WORD_ORIGIN }, null, 2)};\n`);
+    `// Settings for this fictional partner site, written by tools/build-partners.mjs.\nexport const CONFIG = ${JSON.stringify({ ...p, leaveWordOrigin: LEAVE_WORD_ORIGIN }, null, 2)};\n`);
   writeFileSync(path.join(out, "links.json"), JSON.stringify({ version: 1, networks: { [p.network]: {} } }, null, 2) + "\n");
   writeFileSync(path.join(out, "agent-manifest.json"), manifest(p));
   writeFileSync(path.join(out, "README.md"), readme(p));

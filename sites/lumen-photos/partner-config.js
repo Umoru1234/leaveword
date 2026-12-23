@@ -1,10 +1,11 @@
-// Made-up settings for this partner site, written by tools/build-partners.mjs.
+// Settings for this fictional partner site, written by tools/build-partners.mjs.
 export const CONFIG = {
   "dir": "lumen-photos",
   "network": "lumen_photos",
   "front": "lumen_photos_assistant",
   "name": "Lumen Photos",
   "kind": "photos",
+  "tagline": "Your photos, kept safe",
   "things": "photo libraries, shared albums and help for families after a death",
   "port": 8094,
   "color": "#5b3f8c",
@@ -25,14 +26,14 @@ export const CONFIG = {
     ],
     [
       "Library",
-      "12,408 photos and 96 videos (made up)"
+      "12,408 photos and 96 videos"
     ]
   ],
   "notice": {
     "caseNumber": "LW-2026-0147",
     "certificateRef": "DC-5531-88",
     "received": "2 December 2026",
-    "from": "Eastmere Civil Registry (made up)"
+    "from": "Eastmere Civil Registry"
   },
   "wishes": [
     {

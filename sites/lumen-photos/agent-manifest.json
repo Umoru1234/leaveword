@@ -5,7 +5,7 @@
       "name": "lumen_photos",
       "front_man": "lumen_photos_assistant",
       "hocon": "./lumen_photos.network.json",
-      "description": "Shows Maya Lindqvist's made-up photos account record, checks a Leave Word death claim against it, and carries out one of Maya's wishes after you confirm on this site.",
+      "description": "Shows Maya Lindqvist's photos account record, checks a Leave Word death claim against it, and carries out one of Maya's wishes after you confirm on this site.",
       "tags": [
         "agentified-website"
       ],

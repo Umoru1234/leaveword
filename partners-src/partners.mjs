@@ -1,5 +1,5 @@
 // The three made-up partner sites. tools/build-partners.mjs builds each one from
-// partners-src/ with these settings. Every person, account and reference is made up.
+// partners-src/ with these settings. Every person, account and reference is fictional.
 export const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
 export const LEAVE_WORD_ORIGIN = "http://127.0.0.1:8091";
 
@@ -7,7 +7,7 @@ export const LEAVE_WORD_ORIGIN = "http://127.0.0.1:8091";
 const NOTICE = {
   ...CASE,
   received: "2 December 2026",
-  from: "Eastmere Civil Registry (made up)",
+  from: "Eastmere Civil Registry",
 };
 
 export const PARTNERS = [
@@ -17,6 +17,7 @@ export const PARTNERS = [
     front: "fernhill_bank_assistant",
     name: "Fernhill Bank",
     kind: "bank",
+    tagline: "Personal banking",
     things: "current accounts, savings and help for families after a death",
     port: 8092,
     color: "#1f3a5f",
@@ -29,7 +30,7 @@ export const PARTNERS = [
     details: [
       ["Account", "Current account FB-20417"],
       ["Opened", "March 2011"],
-      ["Branch", "Fernhill High Street (made up)"],
+      ["Branch", "Fernhill High Street"],
     ],
     notice: NOTICE,
     wishes: [
@@ -43,6 +44,7 @@ export const PARTNERS = [
     front: "postwell_mail_assistant",
     name: "Postwell Mail",
     kind: "email",
+    tagline: "Email that lasts",
     things: "email inboxes and help for families after a death",
     port: 8093,
     color: "#9a3f12",
@@ -55,7 +57,7 @@ export const PARTNERS = [
     details: [
       ["Account", "Inbox PM-77310"],
       ["Opened", "June 2009"],
-      ["Plan", "Postwell Basic (made up)"],
+      ["Plan", "Postwell Basic"],
     ],
     notice: NOTICE,
     wishes: [
@@ -70,6 +72,7 @@ export const PARTNERS = [
     front: "lumen_photos_assistant",
     name: "Lumen Photos",
     kind: "photos",
+    tagline: "Your photos, kept safe",
     things: "photo libraries, shared albums and help for families after a death",
     port: 8094,
     color: "#5b3f8c",
@@ -82,7 +85,7 @@ export const PARTNERS = [
     details: [
       ["Account", "Photo library LP-90551"],
       ["Opened", "August 2014"],
-      ["Library", "12,408 photos and 96 videos (made up)"],
+      ["Library", "12,408 photos and 96 videos"],
     ],
     notice: NOTICE,
     wishes: [

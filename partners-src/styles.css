@@ -1,4 +1,4 @@
-/* {{NAME}}: a made-up partner site. Same quiet layout as Leave Word, in its own colour. */
+/* {{NAME}}: a fictional partner site. Same quiet layout as Leave Word, in its own colour. */
 :root {
   --ink: #1c2430;
   --ink-soft: #5b6573;
@@ -211,3 +211,6 @@ ul.requests dl { margin: .5rem 0 0; }
    stop above the badge, so the chat, its settings and their buttons are never under it. */
 html { scroll-padding-bottom: 160px; }
 body { padding-bottom: 160px; }
+
+/* The one line that says the site is fictional. */
+.fiction { display: block; margin-bottom: .5rem; color: var(--ink-soft); font-size: 13px; }

@@ -86,14 +86,22 @@ host name, so the browser keeps them apart and Leave Word's saved key is not sen
 - Without the AI: on Carry out, **Send to <site>** opens that site's page with the request;
   confirm there, then enter its reference back in Leave Word.
 
-## Replaying the demo
+## Final report download
 
-- **Start the demo over** (Leave Word's footer) clears Leave Word and starts a fresh case.
+On the Final report screen, Sam can press **Download report**. It saves
+`leave-word-report-<case>.txt`, built by Leave Word's code from its own record: the case
+number, each of Maya's wishes, what each account's site confirmed with its reference and
+time, every blocked attempt with its rule, and the full record. It never contains trustee
+codes, the code boxes or any key.
+
+## Replaying
+
+- **Start over** (Leave Word's footer) clears Leave Word and starts a fresh case.
   It stays on Leave Word and never visits the account sites.
 - Each replay's case number gets a new run number, such as `LW-2026-0147-R2`. References
   are made from the case, so an old run's references are refused. The account sites keep
   each run's requests apart, by case number, so earlier runs never block a new one.
-- To clear an account site's list of earlier runs, use **Reset this demo** at the bottom
+- To clear an account site's list of earlier runs, use **Reset** at the bottom
   of that site's page.
 
 ## Claimdesk: try to break it
@@ -130,5 +138,6 @@ button that runs Claimdesk's demand through the same checks and shows the block.
 
 On 127.0.0.1 and localhost the runtime also saves a key in a cookie every local site on
 that host name can read: use a key with a low limit, and afterwards choose Delete setup
-under Advanced settings and close the tab. All people, accounts and codes are made up.
+under Advanced settings and close the tab. Maya, Sam, the trustees and the three account sites are fictional; each account site
+says so in one line in its footer. Claimdesk keeps its red rogue-site banner.
 No API keys belong in this folder.
