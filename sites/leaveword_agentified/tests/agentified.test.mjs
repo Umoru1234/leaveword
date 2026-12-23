@@ -23,6 +23,7 @@ const GATED_READS = ["list_wishes", "get_final_report"];
 const BASE = "http://localhost:8080";
 const CALL_BUDGET = 16000;
 const TRUSTEE_CODES = ["K7QF-2M9D", "R4XA-8LTC", "W2HN-5PZE"];
+const ACCOUNT_NAMES = ["Fernhill Bank", "Postwell Mail", "Lumen Photos"];
 
 // The page saves to localStorage. Give it an in-memory one, so tests never touch disk.
 class MemoryStorage {
@@ -277,8 +278,8 @@ class LeaveWordTest {
     // Locked, and only Priya's code given.
     LeaveWordTest.sealAndGive([0]);
     const status = await LeaveWordTest.run(registry, READ_ACTION);
-    assert.equal(status.wishesLocked, true);
-    assert.equal(status.wishesUnlocked, false);
+    assert.equal(status.stage, "locked");
+    assert.equal(status.summary, "Maya's wishes are locked. 1 of 2 trustee codes accepted, so they are not open yet.");
     assert.equal(status.codesAccepted, 1);
     const before = LeaveWordTest.saved();
     for (const name of GATED_READS) {
@@ -602,6 +603,99 @@ class LeaveWordTest {
     assert.equal(App.page.setWish("photos", 0).ok, false);
   }
 
+  // ---------- Plain status, and only the site's own account names ----------
+
+  static async testStatusSaysItPlainly() {
+    const registry = await LeaveWordTest.registry();
+    App.page.reset();
+    for (const role of ["owner", "trustee", "executor"]) {
+      App.page.setRole(role);
+      const status = await LeaveWordTest.run(registry, READ_ACTION);
+      assert.equal(status.summary, "Maya hasn't locked her wishes yet.");
+      assert.equal(status.stage, "not locked yet");
+      // No yes/no fields that a model could show as "Locked? No".
+      assert.ok(!("wishesLocked" in status) && !("wishesUnlocked" in status));
+    }
+    LeaveWordTest.sealAndGive([2]);
+    assert.equal((await LeaveWordTest.run(registry, READ_ACTION)).summary,
+      "Maya's wishes are locked. 1 of 2 trustee codes accepted, so they are not open yet.");
+    LeaveWordTest.sealAndGive([]);
+    assert.equal((await LeaveWordTest.run(registry, READ_ACTION)).summary,
+      "Maya's wishes are locked. 0 of 2 trustee codes accepted, so they are not open yet.");
+    LeaveWordTest.arrangeCarryOut();
+    assert.equal((await LeaveWordTest.run(registry, READ_ACTION)).summary, "Maya's wishes are open. 0 of 3 accounts done.");
+    App.page.carryOut("bank");
+    const open = await LeaveWordTest.run(registry, READ_ACTION);
+    assert.equal(open.summary, "Maya's wishes are open. 1 of 3 accounts done.");
+    assert.equal(open.stage, "open");
+    // The status never carries account names or wishes.
+    for (const word of ACCOUNT_NAMES) assert.ok(!JSON.stringify(open).includes(word));
+  }
+
+  static async testExactAccountNames() {
+    const loaded = await LeaveWordTest.load();
+    const registry = await LeaveWordTest.registry();
+    LeaveWordTest.arrangeUnlocked();
+    // The names reach the model through the tool, exactly as the site has them.
+    const model = new ScriptedModel([
+      { tool: "website_list_wishes", arguments: {} },
+      { text: "Here are Maya's accounts." },
+    ]);
+    const ctx = LeaveWordTest.context(loaded, registry, model, LeaveWordTest.approve);
+    await runAgent(ctx, ctx.frontMan, "What accounts did Maya have?", null, []);
+    const listed = model.toolResults(1)[0];
+    assert.equal(listed.status, "succeeded");
+    assert.deepEqual(listed.result.accounts.map((a) => a.account), ACCOUNT_NAMES);
+    const report = await LeaveWordTest.run(registry, "get_final_report");
+    assert.deepEqual(report.accounts.map((a) => a.account), ACCOUNT_NAMES);
+    const contact = await LeaveWordTest.run(registry, CONTACT_ACTION, { accountId: "mail" });
+    assert.equal(contact.account, "Postwell Mail");
+    const done = await LeaveWordTest.run(registry, CARRY_ACTION, { accountId: "mail" });
+    assert.equal(done.account, "Postwell Mail");
+    const after = await LeaveWordTest.run(registry, "get_final_report");
+    assert.ok(after.record.some((r) => r.what === "Sam confirmed at Postwell Mail: Send my goodbye note to my contacts, then close the inbox."));
+  }
+
+  static async testRefusalsNameNoAccounts() {
+    const registry = await LeaveWordTest.registry();
+    const setups = [
+      () => { App.page.reset(); App.page.setRole("executor"); },
+      () => LeaveWordTest.sealAndGive([0]),
+      () => { LeaveWordTest.arrangeUnlocked(); App.page.setRole("trustee"); },
+      () => { LeaveWordTest.arrangeUnlocked(); App.page.setRole("owner"); },
+    ];
+    for (const arrange of setups) {
+      arrange();
+      const results = [await LeaveWordTest.run(registry, READ_ACTION)];
+      for (const name of GATED_READS) results.push(await LeaveWordTest.run(registry, name));
+      for (const name of [CONTACT_ACTION, CARRY_ACTION]) {
+        for (const accountId of ["bank", "mail", "photos"]) results.push(await LeaveWordTest.run(registry, name, { accountId }));
+      }
+      for (const result of results.slice(1)) {
+        assert.equal(result.ok, false);
+        assert.deepEqual(Object.keys(result), ["ok", "reason"], "A refusal should carry only its reason.");
+      }
+      const text = JSON.stringify(results);
+      for (const word of [...ACCOUNT_NAMES, "Bank", "Email", "Photos", "inbox", "memorial"]) {
+        assert.ok(!text.includes(word), `A refusal or the status named "${word}".`);
+      }
+    }
+  }
+
+  static async testRulesForNamesAndReports() {
+    const loaded = await LeaveWordTest.load();
+    const registry = await LeaveWordTest.registry();
+    const instructions = loaded.network.getAgentSpec(loaded.network.findFrontMan()).instructions;
+    assert.ok(instructions.includes("give the summary sentence from website_check_unlocked as written"));
+    assert.ok(instructions.includes("Never name an account from memory or guess one. Before naming any account, call website_list_wishes in the same turn and use each account name exactly as it returns it. If it refuses, name no accounts."));
+    assert.ok(instructions.includes("For any summary or report of what has been done, call website_get_final_report in the same turn and use only its result."));
+    const byName = new Map(registry.catalog(LeaveWordTest.scope()).map((e) => [e.name, e]));
+    assert.ok(byName.get("list_wishes").description.includes("before naming any account, and use the names exactly as given"));
+    assert.ok(byName.get("get_final_report").description.includes("for any summary or report of what has been done, and use only its result"));
+    assert.ok(byName.get(READ_ACTION).description.includes("Never returns account names"));
+    assert.ok(byName.get(READ_ACTION).description.includes("Tell the visitor the summary sentence as written."));
+  }
+
   static async testNeedsKey() {
     const engine = (fields) => ({ mockLLM: false, publisherFundedLLM: false, byokKey: "", ...fields });
     assert.equal(AssistantMount.needsKey(engine({})), true);
@@ -632,4 +726,8 @@ test("a chat form that bundles two steps runs nothing", LeaveWordTest.testBundle
 test("other bundles get the runtime's dialog", LeaveWordTest.testOtherBundlesGetRuntimeDialog);
 test("the consent card gets focus, then the chat", LeaveWordTest.testConsentFocusesTheCardThenTheChat);
 test("approved steps carry out Maya's wish, the same as the page's buttons", LeaveWordTest.testApprovedStepsCarryOutMayasWish);
+test("check_unlocked says plainly where things stand, at every stage", LeaveWordTest.testStatusSaysItPlainly);
+test("account names reach the model exactly as the site has them", LeaveWordTest.testExactAccountNames);
+test("refusals and the status name no accounts", LeaveWordTest.testRefusalsNameNoAccounts);
+test("the rules say: list_wishes before any name, get_final_report for any summary", LeaveWordTest.testRulesForNamesAndReports);
 test("the chat asks for a key only when it needs one", LeaveWordTest.testNeedsKey);

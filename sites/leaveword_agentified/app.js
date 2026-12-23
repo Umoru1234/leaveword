@@ -113,18 +113,33 @@ export class LeaveWordPage {
 
   // ----- Reads for the assistant. None of them ever returns a trustee code. -----
 
-  // Always allowed: says only whether the wishes are locked or open.
+  // Always allowed: says only where things stand, in one plain sentence.
+  // No account names, no wishes, no codes.
   status() {
     const s = this.state;
+    const codes = s.unlocked ? CODES_NEEDED : this.validCodes().length;
+    const done = ACCOUNTS.filter((a) => s.steps[a.id] === "done").length;
+    let stage;
+    let summary;
+    if (!s.sealed) {
+      stage = "not locked yet";
+      summary = "Maya hasn't locked her wishes yet.";
+    } else if (!s.unlocked) {
+      stage = "locked";
+      summary = `Maya's wishes are locked. ${codes} of ${CODES_NEEDED} trustee codes accepted, so they are not open yet.`;
+    } else {
+      stage = "open";
+      summary = `Maya's wishes are open. ${done} of ${ACCOUNTS.length} accounts done.`;
+    }
     return {
       ok: true,
+      summary,
+      stage,
       playingAs: s.role === "owner" ? `${OWNER} (owner)` : s.role === "executor" ? `${EXECUTOR} (executor)` : `${TRUSTEES[s.trustee].name} (trustee)`,
       isExecutor: s.role === "executor",
-      wishesLocked: s.sealed,
-      wishesUnlocked: s.unlocked,
-      codesAccepted: s.unlocked ? CODES_NEEDED : this.validCodes().length,
+      codesAccepted: codes,
       codesNeeded: CODES_NEEDED,
-      accountsDone: ACCOUNTS.filter((a) => s.steps[a.id] === "done").length,
+      accountsDone: done,
       accountsTotal: ACCOUNTS.length,
     };
   }

@@ -33,7 +33,7 @@ class SiteActions {
   static checkUnlockedAction() {
     return {
       name: "check_unlocked",
-      description: "Read whether Maya's wishes are locked or open, how many trustee codes are accepted, who the visitor is playing as, and how many accounts are done. Never returns codes or wishes. Call it first in each turn: the visitor can also use the page.",
+      description: "Read where things stand: a plain summary sentence, the stage (not locked yet, locked, or open), trustee codes accepted, who the visitor is playing as, and accounts done. Never returns account names, wishes or codes. Call it first in each turn: the visitor can also use the page. Tell the visitor the summary sentence as written.",
       effect: "read",
       inputSchema: SiteActions.noArgs(),
       execute: () => App.page.status(),
@@ -43,7 +43,7 @@ class SiteActions {
   static listWishesAction() {
     return {
       name: "list_wishes",
-      description: "List each account with its accountId, Maya's wish for it, and its step (not started, contact allowed, or done). Works only for Sam once the wishes are open; otherwise returns ok false with the reason.",
+      description: "List each account with its accountId, its exact name, Maya's wish for it, and its step (not started, contact allowed, or done). Call it in the same turn before naming any account, and use the names exactly as given. Works only for Sam once the wishes are open; otherwise returns ok false with the reason and no accounts.",
       effect: "read",
       inputSchema: SiteActions.noArgs(),
       execute: () => App.page.listWishes(),
@@ -83,7 +83,7 @@ class SiteActions {
   static finalReportAction() {
     return {
       name: "get_final_report",
-      description: "Read the final report: how many wishes are done, each account's wish and step, and the dated record of what happened. Works only for Sam once the wishes are open.",
+      description: "Read the final report: how many wishes are done, each account's exact name, wish and step, and the dated record of what happened. Call it in the same turn for any summary or report of what has been done, and use only its result. Works only for Sam once the wishes are open.",
       effect: "read",
       inputSchema: SiteActions.noArgs(),
       execute: () => App.page.report(),
