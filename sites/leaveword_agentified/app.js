@@ -23,10 +23,6 @@ const TRUSTEES = [
 // and references from an earlier run cannot be used again.
 const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
 
-// "Start the demo over" then visits each partner site in this tab, so each clears its own
-// records (the browser lets only a site clear its own), and the last one comes back here.
-const RESET_TOUR = "http://localhost:8092/#leaveword-reset";
-
 // Each account and the partner site that holds it. The same object feeds the page's
 // links and the assistant's reads.
 const ACCOUNTS = [
@@ -375,7 +371,9 @@ export class LeaveWordPage {
     return { ok: true };
   }
 
-  // Clear Leave Word and start a new run, with a new case number.
+  // "Start the demo over": clear Leave Word and start a new run, with a new case number.
+  // It stays on this page. The account sites keep earlier runs, filed by case number, so
+  // they never block a new run; each has its own "Reset this demo" link.
   reset() {
     const run = (Number(this.state.run) || 1) + 1;
     this.typed = {};
@@ -387,12 +385,6 @@ export class LeaveWordPage {
     return { ok: true, run, caseNumber: this.caseNumber() };
   }
 
-  // The footer's "Start the demo over": reset here, then let each partner site reset.
-  startOver(where = globalThis.location) {
-    const result = this.reset();
-    where?.assign?.(RESET_TOUR);
-    return { ...result, tour: RESET_TOUR };
-  }
 }
 
 export class App {
@@ -632,9 +624,20 @@ view.addEventListener("click", (e) => {
   }
 });
 
-document.getElementById("reset").addEventListener("click", () => App.page.startOver());
+document.getElementById("reset").addEventListener("click", () => App.page.reset());
+
+// Keep the address to one of this page's screens. Anything else, such as an old
+// "#leaveword-reset", becomes "#home", without reloading or leaving the page.
+// Exported for the tests.
+export function cleanAddress(where = globalThis.location, history = globalThis.history) {
+  const hash = where?.hash || "";
+  if (!hash || Object.hasOwn(screens, hash.slice(1))) return false;
+  history?.replaceState?.(null, "", `${where.pathname || "/"}${where.search || ""}#home`);
+  return true;
+}
 
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("hashchange", render);
 }
+cleanAddress();
 render();

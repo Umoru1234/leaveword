@@ -22,7 +22,7 @@ const { CONFIG } = await import("../partner-config.js");
 const BASE = `http://localhost:${CONFIG.port}`;
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
-const { App, render, handleResetVisit } = await import("../app.js");
+const { App, render, cleanAddress } = await import("../app.js");
 const { registerActions } = await import("../site-actions.js");
 const { AssistantMount } = await import("../site.js");
 const bridge = await import("../bridge/bridge-actions.js");
@@ -300,17 +300,33 @@ test("the Executor requests list shows Status: Done and what was done", () => {
   assert.doesNotMatch(requests, /<dt>Done<\/dt>/, "A bare Done label is still there.");
 });
 
-test("Leave Word's reset visit clears this site, then goes on along the fixed route", () => {
+test("an old #leaveword-reset address changes nothing, is cleaned, and goes nowhere", () => {
   fresh();
   new Records().carryOut({ ...GOOD, wish: WISH });
-  const went = [];
-  assert.equal(handleResetVisit({ hash: "#home", replace: (u) => went.push(u) }), false);
-  assert.equal(Object.keys(new Records().state.done).length, 1, "A normal visit must not reset anything.");
-  assert.equal(handleResetVisit({ hash: "#leaveword-reset", replace: (u) => went.push(u) }), true);
-  assert.deepEqual(new Records().state.done, {});
-  assert.deepEqual(went, [CONFIG.resetNext]);
-  const route = ["http://localhost:8092/#leaveword-reset", "http://localhost:8093/#leaveword-reset", "http://localhost:8094/#leaveword-reset", "http://127.0.0.1:8091/#home"];
-  assert.equal(CONFIG.resetNext, route[route.indexOf(`http://localhost:${CONFIG.port}/#leaveword-reset`) + 1]);
+  const before = saved();
+  const moves = [];
+  const where = {
+    hash: "#leaveword-reset", pathname: "/", search: "",
+    assign: (u) => moves.push(["assign", u]), replace: (u) => moves.push(["replace", u]),
+  };
+  const history = { replaceState: (state, title, url) => moves.push(["replaceState", url]) };
+  assert.equal(cleanAddress(where, history), true);
+  assert.deepEqual(moves, [["replaceState", "/"]], "Only the address bar is tidied; the page goes nowhere.");
+  assert.equal(saved(), before, "An old reset address must not clear this site's records.");
+  // Any other address is left alone.
+  moves.length = 0;
+  for (const hash of ["", "#leaveword=%7B%7D", "#home"]) {
+    assert.equal(cleanAddress({ ...where, hash }, history), false);
+  }
+  assert.deepEqual(moves, []);
+});
+
+test("no partner code sends the browser to another page", async () => {
+  for (const name of ["app.js", "records.js", "schemas.js", "site.js", "site-actions.js", "bridge/bridge-actions.js", "bridge/wish-window.js", "partner-config.js"]) {
+    const code = (await readFile(new URL(`../${name}`, import.meta.url), "utf8")).replace(/^\s*(\/\/|\*).*$/gm, "");
+    assert.doesNotMatch(code, /\b(location|where)\.(assign|replace)\(|location\.href\s*=|\bopen\(/, `${name} moves the browser.`);
+    assert.doesNotMatch(code, /resetNext|RESET_ROUTE/, `${name} still has the old reset trip.`);
+  }
 });
 
 test("this site's own Reset this demo link clears only this site", async () => {

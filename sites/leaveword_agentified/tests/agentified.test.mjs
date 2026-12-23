@@ -41,7 +41,7 @@ Object.defineProperty(globalThis, "localStorage", { value: new MemoryStorage(), 
 
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
-const { App } = await import("../app.js");
+const { App, cleanAddress } = await import("../app.js");
 const { registerActions } = await import("../site-actions.js");
 const { AssistantMount } = await import("../site.js");
 
@@ -607,11 +607,18 @@ class LeaveWordTest {
       const firstCase = page.caseNumber();
       const first = LeaveWordTest.runByHand({ bank: 0, mail: 0, photos: 0 });
 
-      // The footer's link: Leave Word resets, then the tab visits each partner site.
-      const started = page.startOver({ assign: (u) => visits.push(u) });
-      assert.deepEqual(visits, ["http://localhost:8092/#leaveword-reset"]);
+      // The footer's link: Leave Word resets and stays here. No partner is reset.
+      globalThis.location = {
+        hash: "#report", pathname: "/", search: "",
+        assign: (u) => visits.push(u), replace: (u) => visits.push(u),
+      };
+      try {
+        document.getElementById("reset").dispatch("click");
+      } finally {
+        delete globalThis.location;
+      }
+      assert.deepEqual(visits, [], "Start the demo over moved the browser.");
       assert.notEqual(page.caseNumber(), firstCase, "A replay must be a fresh case.");
-      assert.equal(started.caseNumber, page.caseNumber());
       assert.deepEqual(page.state.steps, {});
       assert.deepEqual(page.state.references, {});
       assert.equal(page.state.sealed, false);
@@ -619,7 +626,7 @@ class LeaveWordTest {
       assert.deepEqual(page.state.entered, ["", ""]);
       assert.equal(page.status().summary, "Maya hasn't locked her wishes yet.");
 
-      // Even if a partner's reset visit did not happen, the new run works: its case is new.
+      // The partners still hold the first run, yet the new run works: its case is new.
       // References from the first run are refused in the second.
       const second = LeaveWordTest.runByHand({ bank: 0, mail: 0, photos: 0 });
       for (const p of PARTNERS) {
@@ -644,17 +651,52 @@ class LeaveWordTest {
     assert.equal(App.page.unlock().ok, true);
   }
 
-  static async testStartOverButtonVisitsThePartners() {
-    const visits = [];
+  static async testStartOverStaysOnLeaveWord() {
+    const moves = [];
     const before = App.page.state.run;
-    globalThis.location = { hash: "#report", assign: (u) => visits.push(u) };
+    const partnersBefore = PARTNERS.map((p) => globalThis.localStorage.getItem(`${partnerSites[p.id].config.network}-state`));
+    globalThis.location = {
+      hash: "#carry", pathname: "/", search: "",
+      assign: (u) => moves.push(u), replace: (u) => moves.push(u),
+    };
+    globalThis.open = (u) => moves.push(u);
     try {
       document.getElementById("reset").dispatch("click");
+      assert.deepEqual(moves, [], "Start the demo over sent the browser somewhere.");
+      assert.equal(globalThis.location.hash, "#home", "It should show Leave Word's home screen.");
     } finally {
       delete globalThis.location;
+      delete globalThis.open;
     }
-    assert.deepEqual(visits, ["http://localhost:8092/#leaveword-reset"]);
     assert.equal(App.page.state.run, before + 1);
+    assert.deepEqual(PARTNERS.map((p) => globalThis.localStorage.getItem(`${partnerSites[p.id].config.network}-state`)), partnersBefore,
+      "Leave Word must not touch the partners' records.");
+  }
+
+  static async testLoadingCleansTheAddress() {
+    const moves = [];
+    const history = { replaceState: (state, title, url) => moves.push(["replaceState", url]) };
+    const where = (hash) => ({ hash, pathname: "/", search: "", assign: (u) => moves.push(["assign", u]), replace: (u) => moves.push(["replace", u]) });
+    for (const hash of ["#leaveword-reset", "#leaveword=%7B%7D", "#nonsense"]) {
+      moves.length = 0;
+      assert.equal(cleanAddress(where(hash), history), true, hash);
+      assert.deepEqual(moves, [["replaceState", "/#home"]], `${hash} should only tidy the address.`);
+    }
+    moves.length = 0;
+    for (const hash of ["", "#home", "#setup", "#codes", "#unlock", "#carry", "#report"]) {
+      assert.equal(cleanAddress(where(hash), history), false, hash);
+    }
+    assert.deepEqual(moves, []);
+  }
+
+  static async testOnlySendMovesTheBrowser() {
+    for (const name of ["app.js", "site.js", "site-actions.js", "model-fallback.js", "reference.js"]) {
+      const code = (await readFile(new URL(`../${name}`, import.meta.url), "utf8")).replace(/^\s*(\/\/|\*).*$/gm, "");
+      assert.doesNotMatch(code, /\b(location|where)\.(assign|replace)\(|location\.href\s*=/, `${name} moves the browser.`);
+      assert.doesNotMatch(code, /leaveword-reset"|RESET_TOUR|startOver/, `${name} still has the old reset trip.`);
+      const opens = code.match(/\bopen\?*\.?\(/g) || [];
+      assert.equal(opens.length, name === "app.js" ? 1 : 0, `${name} opens a window.`);
+    }
   }
 
   // ---------- Without the AI: the page's own buttons ----------
@@ -866,7 +908,9 @@ test("only the partner's real reference is recorded", LeaveWordTest.testRecordNe
 test("Leave Word and the three partner sites agree on accounts, wishes and addresses", LeaveWordTest.testSitesAgree);
 test("without the AI: Send opens the partner page; only its reference is accepted", LeaveWordTest.testSendByHandOpensThePartnerPage);
 test("a full second run works after Start the demo over, with a fresh case", LeaveWordTest.testSecondRunAfterStartOver);
-test("the Start the demo over link resets Leave Word and visits the partners", LeaveWordTest.testStartOverButtonVisitsThePartners);
+test("Start the demo over stays on Leave Word and leaves the partners alone", LeaveWordTest.testStartOverStaysOnLeaveWord);
+test("loading Leave Word with a stray address part only tidies the address", LeaveWordTest.testLoadingCleansTheAddress);
+test("only the Send button opens another site, in a new tab", LeaveWordTest.testOnlySendMovesTheBrowser);
 test("check_unlocked says plainly where things stand", LeaveWordTest.testStatusSaysItPlainly);
 test("account names reach the model exactly as the site has them", LeaveWordTest.testExactAccountNames);
 test("refusals and the status name no accounts or references", LeaveWordTest.testRefusalsNameNoAccounts);

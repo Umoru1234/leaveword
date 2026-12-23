@@ -7,7 +7,6 @@ export const CONFIG = {
   "kind": "bank",
   "things": "current accounts, savings and help for families after a death",
   "port": 8092,
-  "resetNext": "http://localhost:8093/#leaveword-reset",
   "color": "#1f3a5f",
   "soft": "#eef2f7",
   "prefix": "FB",

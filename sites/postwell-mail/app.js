@@ -129,13 +129,13 @@ view.addEventListener("click", (e) => {
   }
 });
 
-// Leave Word's "Start the demo over" passes through here: clear this site's records,
-// then go on to the next site on the fixed route. Exported for the tests.
-export function handleResetVisit(where = globalThis.location) {
+// An old address may still end in "#leaveword-reset", from history, a bookmark or a
+// restored tab: an earlier version of the demo used it. Remove that part from the
+// address, without reloading, and do nothing else. This page never resets itself or
+// sends the browser anywhere when it loads. Exported for the tests.
+export function cleanAddress(where = globalThis.location, history = globalThis.history) {
   if (where?.hash !== "#leaveword-reset") return false;
-  App.page.records.reset();
-  App.page.result = null;
-  where.replace(CONFIG.resetNext);
+  history?.replaceState?.(null, "", `${where.pathname || "/"}${where.search || ""}`);
   return true;
 }
 
@@ -150,4 +150,5 @@ if (typeof window !== "undefined" && window.addEventListener) {
   // A confirm in this site's own window, or in another tab, saves to this site's storage.
   window.addEventListener("storage", () => render());
 }
-if (!handleResetVisit()) render();
+cleanAddress();
+render();

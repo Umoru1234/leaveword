@@ -7,7 +7,6 @@ export const CONFIG = {
   "kind": "email",
   "things": "email inboxes and help for families after a death",
   "port": 8093,
-  "resetNext": "http://localhost:8094/#leaveword-reset",
   "color": "#9a3f12",
   "soft": "#fbf1ea",
   "prefix": "PM",

@@ -55,15 +55,13 @@ host name, so the browser keeps them apart and Leave Word's saved key is not sen
 
 ## Replaying the demo
 
-- **Start the demo over** (Leave Word's footer) clears Leave Word, then the same tab
-  visits Fernhill Bank, Postwell Mail and Lumen Photos in turn. Each clears its own saved
-  records and passes on to the next, and the last returns to Leave Word. The browser lets
-  only a site clear its own records, so this needs all four sites running.
-- Each replay is a fresh case: the case number gets a run number, such as
-  `LW-2026-0147-R2`. References are made from the case, so an old run's references are
-  refused. Partners keep each run's requests apart, so a replay works even if a reset
-  visit was missed.
-- Each partner page also has **Reset this demo** at the bottom, which clears only that site.
+- **Start the demo over** (Leave Word's footer) clears Leave Word and starts a fresh case.
+  It stays on Leave Word and never visits the account sites.
+- Each replay's case number gets a new run number, such as `LW-2026-0147-R2`. References
+  are made from the case, so an old run's references are refused. The account sites keep
+  each run's requests apart, by case number, so earlier runs never block a new one.
+- To clear an account site's list of earlier runs, use **Reset this demo** at the bottom
+  of that site's page.
 
 ## Check it
 
