@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { SITES } from "../live-addresses.mjs";
+import { ADDRESSES, SITES, sitesFor } from "../live-addresses.mjs";
 import { buildLive, headersFor, toLive } from "../build-live.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -31,10 +31,19 @@ function files(dir) {
   return out;
 }
 
-test("each live address is https on netlify.app, one per site", () => {
+test("the live addresses are Cloudflare Pages by default, one per site", () => {
   assert.equal(SITES.length, 5);
-  for (const s of SITES) assert.equal(s.live, `https://${s.netlify}.netlify.app`);
+  for (const s of SITES) {
+    assert.equal(s.host, "cloudflare");
+    assert.match(s.live, /^https:\/\/[a-z0-9-]+\.pages\.dev$/);
+  }
   assert.equal(new Set(SITES.map((s) => s.live)).size, 5);
+  assert.deepEqual(SITES.map((s) => s.project), ["leaveword", "fernhill-bank", "postwell-mail", "lumen-photos", "claimdesk"]);
+  assert.equal(SITES.find((s) => s.dir === "claimdesk").live, "https://claimdesk-a0c.pages.dev");
+  // The Netlify addresses are still there for a switch back.
+  for (const s of sitesFor("netlify")) assert.match(s.live, /^https:\/\/[a-z0-9-]+\.netlify\.app$/);
+  assert.throws(() => sitesFor("elsewhere"), /Unknown host/);
+  assert.equal(ADDRESSES.length, 5);
 });
 
 test("no local address is left in any live file, except README serve commands", () => {
@@ -50,7 +59,7 @@ test("no local address is left in any live file, except README serve commands", 
 test("the sites in sites/ keep their local addresses", () => {
   const app = readFileSync(path.join(ROOT, "sites", "leaveword_agentified", "app.js"), "utf8");
   assert.ok(app.includes("http://localhost:8092/"));
-  assert.ok(!app.includes("netlify.app"));
+  assert.ok(!app.includes("netlify.app") && !app.includes("pages.dev"));
 });
 
 test("Leave Word calls the three live partners, and only them", () => {
@@ -108,15 +117,21 @@ test("the live copies leave out tests and hold no key", () => {
 });
 
 test("toLive swaps addresses with and without their scheme", () => {
-  assert.equal(toLive("http://localhost:8093/postwell_mail"), "https://postwell-mail-demo.netlify.app/postwell_mail");
-  assert.equal(toLive('host: "[::1]:8095"'), 'host: "claimdesk-demo.netlify.app"');
-  assert.equal(toLive("http://127.0.0.1:8091"), "https://leaveword-demo.netlify.app");
+  assert.equal(toLive("http://localhost:8093/postwell_mail"), "https://postwell-mail.pages.dev/postwell_mail");
+  assert.equal(toLive('host: "[::1]:8095"'), 'host: "claimdesk-a0c.pages.dev"');
+  assert.equal(toLive("http://127.0.0.1:8091"), "https://leaveword.pages.dev");
+  assert.equal(toLive("http://127.0.0.1:8091", sitesFor("netlify")), "https://leaveword-demo.netlify.app");
 });
 
-test("every page leaves room for Netlify's badge and labels its chat for the check", () => {
+test("every page labels its chat for the check, preloads its runtime, and leaves room at the bottom", () => {
   for (const s of SITES) {
     assert.match(read(s.dir, "styles.css"), /scroll-padding-bottom: 160px/);
     const site = read(s.dir, "site.js");
     assert.ok(site.includes('["#ns-input", "input"]') && site.includes('["#ns-key", "key"]') && site.includes("AssistantMount.markChatForCheck();"), s.dir);
+    assert.ok(!site.includes("holdEarlyMessages") && !read(s.dir, "styles.css").includes("lw-ready"), `${s.dir} still has an undone start-up fix.`);
+    const html = read(s.dir, "index.html");
+    const preloaded = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    assert.ok(preloaded.length >= 30, `${s.dir} preloads only ${preloaded.length} files.`);
+    for (const file of preloaded) assert.ok(existsSync(path.join(LIVE, s.dir, file)), `${s.dir} preloads a missing ${file}.`);
   }
 });

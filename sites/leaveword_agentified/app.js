@@ -546,7 +546,7 @@ const screens = {
       ${notice(`This example follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
         and three trustees. Use <em>Playing as</em> at the top to see each person's view.
         Sam can also use the assistant at the bottom of the page.`, true)}
-      <div class="actions"><a class="btn" href="#setup">Begin with Setup</a></div>`;
+      <div class="actions"><a class="btn" href="#setup">Open Setup</a></div>`;
   },
 
   setup(s) {

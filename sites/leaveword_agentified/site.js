@@ -34,10 +34,32 @@ export class AssistantMount {
    */
   static async start() {
     const status = document.querySelector("#assistant-status");
+    try {
+      return await AssistantMount.startAssistant(status);
+    } finally {
+      // "Start over" shows once the assistant has started, or said it could not. Before
+      // then the conformance check, which waits for the chat, would take it for the
+      // page's start button.
+      const reset = document.querySelector("#reset");
+      if (reset) {
+        reset.hidden = false;
+      }
+    }
+  }
+
+  /**
+   * The body of start(): boot the runtime and report the result in the status line.
+   *
+   * :param status: The status line element.
+   * :return: The runtime engine, or null when boot failed.
+   */
+  static async startAssistant(status) {
     const siteBase = new URL("./", import.meta.url).href;
     try {
       // Before boot, so every model call goes through it.
       ModelFallback.install(window);
+      // Label the chat for the conformance check as soon as the runtime draws it.
+      AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.
       const { boot } = await import("./runtime/index.js");
       const booted = await boot("#agent-app", {
@@ -45,7 +67,6 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
-      AssistantMount.markChatForCheck();
       ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;

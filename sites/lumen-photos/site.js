@@ -44,6 +44,8 @@ export class AssistantMount {
     try {
       // Before boot, so every model call goes through it.
       ModelFallback.install(window);
+      // Label the chat for the conformance check as soon as the runtime draws it.
+      AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.
       const { boot } = await import("./runtime/index.js");
       const booted = await boot("#agent-app", {
@@ -51,7 +53,6 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
-      AssistantMount.markChatForCheck();
       ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;

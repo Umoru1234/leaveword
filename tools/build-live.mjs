@@ -1,5 +1,6 @@
-// Makes the live copy of each of the five sites, for Netlify, in dist/live/<site>.
-// Run from the leaveword folder:  node tools/build-live.mjs
+// Makes the live copy of each of the five sites in dist/live/<site>, for Cloudflare Pages
+// by default. Run from the leaveword folder:  node tools/build-live.mjs
+// For the older Netlify addresses instead:    node tools/build-live.mjs --host netlify
 //
 // The folders in sites/ keep their local addresses, so local testing keeps working.
 // Each copy here gets every local address swapped for the live one, its network built
@@ -10,7 +11,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeF
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SITES } from "./live-addresses.mjs";
+import { DEFAULT_HOST, sitesFor } from "./live-addresses.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "dist", "live");
@@ -19,9 +20,9 @@ const TEXT = new Set([".js", ".mjs", ".json", ".hocon", ".html", ".md", ".css", 
 const SKIP = new Set(["tests", ".built-by-build-partners"]);
 
 // Each local address, written with and without its scheme, and its live one.
-export function swaps() {
+export function swaps(sites = sitesFor(DEFAULT_HOST)) {
   const list = [];
-  for (const s of SITES) {
+  for (const s of sites) {
     const localHost = new URL(s.local).host;
     const liveHost = new URL(s.live).host;
     list.push([s.local, s.live], [localHost, liveHost]);
@@ -29,9 +30,9 @@ export function swaps() {
   return list;
 }
 
-export function toLive(text) {
+export function toLive(text, sites = sitesFor(DEFAULT_HOST)) {
   let out = text;
-  for (const [from, to] of swaps()) out = out.split(from).join(to);
+  for (const [from, to] of swaps(sites)) out = out.split(from).join(to);
   return out;
 }
 
@@ -43,7 +44,8 @@ function walk(dir, visit) {
   }
 }
 
-// The skill's "Static hosting" headers for one site, with its real file names.
+// The skill's "Static hosting" headers for one site, with its real file names. Netlify and
+// Cloudflare Pages read the same _headers format: a path, then indented "Name: value" lines.
 export function headersFor(network) {
   const open = ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json",
     "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"];
@@ -58,9 +60,10 @@ export function headersFor(network) {
   ].join("\n");
 }
 
-export function buildLive() {
+export function buildLive(host = DEFAULT_HOST) {
+  const sites = sitesFor(host);
   rmSync(OUT, { recursive: true, force: true });
-  for (const s of SITES) {
+  for (const s of sites) {
     const from = path.join(ROOT, "sites", s.dir);
     const to = path.join(OUT, s.dir);
     cpSync(from, to, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
@@ -69,18 +72,20 @@ export function buildLive() {
       if (file.includes(`${path.sep}runtime${path.sep}`)) return;
       if (!TEXT.has(path.extname(file))) return;
       const text = readFileSync(file, "utf8");
-      const live = toLive(text);
+      const live = toLive(text, sites);
       if (live !== text) writeFileSync(file, live);
     });
     writeFileSync(path.join(to, "_headers"), headersFor(s.network));
     const hocon = path.join(to, `${s.network}.hocon`);
     const out = execFileSync(process.execPath, [BUILD, hocon, "--manifest", path.join(to, "agent-manifest.json")], { encoding: "utf8" });
     const warnings = out.split("\n").filter((l) => /WARN|ERROR/.test(l) && !/works only on this machine/.test(l));
-    console.log(`${s.netlify}: dist/live/${s.dir}${warnings.length ? "\n  " + warnings.join("\n  ") : ""}`);
+    console.log(`${s.project} (${s.live}): dist/live/${s.dir}${warnings.length ? "\n  " + warnings.join("\n  ") : ""}`);
   }
+  return sites;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(BUILD)) throw new Error("starter/ is missing: clone it first.");
-  buildLive();
+  const at = process.argv.indexOf("--host");
+  buildLive(at > 0 ? process.argv[at + 1] : DEFAULT_HOST);
 }

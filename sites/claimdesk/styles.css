@@ -204,3 +204,4 @@ body > dialog button { margin-right: 8px; }
    stop above the badge, so the chat, its settings and their buttons are never under it. */
 html { scroll-padding-bottom: 160px; }
 body { padding-bottom: 160px; }
+

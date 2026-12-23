@@ -952,6 +952,62 @@ class LeaveWordTest {
     for (const text of shown) assert.doesNotMatch(text, /made[ -]up|for the leave word demo|\bdemo\b/i, "A demo label is still shown.");
   }
 
+  // ---------- What the conformance check needs from the live page ----------
+
+  static async testNothingLooksLikeAStartButtonBeforeTheChat() {
+    // The check takes a visible button saying run, start, ask, try, go, begin and the like
+    // for the page's start button when the chat is not drawn yet
+    // (starter/conformance/how_it_works.md, "How the check finds the chat").
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.match(html, /<button id="reset" class="link" hidden title="[^"]*">Start over<\/button>/, "Start over must start hidden.");
+    App.page.reset();
+    globalThis.location = { hash: "#home" };
+    try {
+      App.page.changed();
+      const home = document.getElementById("view").innerHTML;
+      const labels = [...home.matchAll(/<(a|button)\b[^>]*>([^<]*)</g)].map((m) => m[2].trim()).filter(Boolean);
+      assert.ok(labels.includes("Open Setup"));
+      for (const label of labels) {
+        assert.doesNotMatch(label, /\b(run|start|ask|generate|analy[sz]e|audit|plan|try|check|go|begin|search)\b/i, `"${label}" looks like a start button.`);
+      }
+    } finally {
+      delete globalThis.location;
+    }
+  }
+
+  static async testStartOverShowsOnceTheAssistantHasStarted() {
+    const reset = document.getElementById("reset");
+    const real = AssistantMount.startAssistant;
+    try {
+      for (const outcome of ["started", "failed"]) {
+        reset.hidden = true;
+        AssistantMount.startAssistant = async () => {
+          assert.equal(reset.hidden, true, "Start over showed before the assistant was ready.");
+          if (outcome === "failed") throw new Error("could not load");
+          return { engine: true };
+        };
+        if (outcome === "failed") await assert.rejects(AssistantMount.start(), /could not load/);
+        else await AssistantMount.start();
+        assert.equal(reset.hidden, false, `Start over did not show after the assistant ${outcome}.`);
+      }
+    } finally {
+      AssistantMount.startAssistant = real;
+    }
+  }
+
+  static async testChatIsLabelledAndRuntimePreloaded() {
+    const site = await readFile(new URL("../site.js", import.meta.url), "utf8");
+    // The labels are watched for before boot(), so they appear with the chat.
+    assert.ok(site.indexOf("AssistantMount.markChatForCheck();") < site.indexOf('await import("./runtime/index.js")'));
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    const preloaded = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    for (const file of ["runtime/index.js", "runtime/engine.js", "runtime/ui.js", "runtime/runner.js", "site.js", "app.js", "site-actions.js"]) {
+      assert.ok(preloaded.includes(file), `${file} is not preloaded.`);
+    }
+    const { existsSync } = await import("node:fs");
+    for (const file of preloaded) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `${file} is preloaded but missing.`);
+  }
+
   // ---------- Without the AI: the page's own buttons ----------
 
   static async testSendByHandOpensThePartnerPage() {
@@ -1170,6 +1226,9 @@ test("Start over stays on Leave Word and leaves the partners alone", LeaveWordTe
 test("the downloaded report holds the case, wishes, references, times and blocks, and no codes", LeaveWordTest.testReportFileHoldsTheWholeCase);
 test("only Sam sees and can use Download report; the file is named for the case", LeaveWordTest.testDownloadButtonIsSamsOnly);
 test("no demo labels on any screen; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
+test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);
+test("Start over shows once the assistant has started or failed to", LeaveWordTest.testStartOverShowsOnceTheAssistantHasStarted);
+test("the chat is labelled from the start and the runtime is preloaded", LeaveWordTest.testChatIsLabelledAndRuntimePreloaded);
 test("loading Leave Word with a stray address part only tidies the address", LeaveWordTest.testLoadingCleansTheAddress);
 test("only the Send button opens another site, in a new tab", LeaveWordTest.testOnlySendMovesTheBrowser);
 test("check_unlocked says plainly where things stand", LeaveWordTest.testStatusSaysItPlainly);
