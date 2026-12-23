@@ -335,9 +335,13 @@ class LeaveWordTest {
         const result = await LeaveWordTest.run(registry, "prepare_request", { accountId: id });
         assert.equal(result.ok, true);
         assert.deepEqual(Object.keys(result.sends), ["caseNumber", "certificateRef", "accountRef", "wish"]);
-        assert.deepEqual(result.sends, { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88", accountRef: acc.accountRef, wish: App.page.wishText(acc) });
+        assert.match(result.sends.caseNumber, /^LW-2026-0147-R[1-9][0-9]*$/);
+        assert.deepEqual(result.sends, { caseNumber: App.page.caseNumber(), certificateRef: "DC-5531-88", accountRef: acc.accountRef, wish: App.page.wishText(acc) });
         const text = result.requestText;
         assert.ok(text.length <= 140, `The message for ${acc.name} is ${text.length} characters; the card shows only 140.`);
+        // Still short enough on the longest run number partners accept.
+        const longest = text.replace(App.page.caseNumber(), "LW-2026-0147-R9999");
+        assert.ok(longest.length <= 140, `On run 9999 the message for ${acc.name} is ${longest.length} characters.`);
         for (const value of Object.values(result.sends)) assert.ok(text.includes(value), `${value} is missing from the message.`);
         // Never a trustee code, a trustee's name, or anything about the other accounts.
         for (const bad of [...TRUSTEE_CODES, ...TRUSTEE_NAMES]) assert.ok(!text.includes(bad), `${bad} is in the message.`);
@@ -564,6 +568,95 @@ class LeaveWordTest {
     }
   }
 
+  // ---------- Replaying the whole demo ----------
+
+  // One whole run by hand, as a judge would click it. Returns the references.
+  static runByHand(wishes) {
+    const page = App.page;
+    page.setRole("owner");
+    for (const [id, index] of Object.entries(wishes)) assert.equal(page.setWish(id, index).ok, true);
+    assert.equal(page.seal().ok, true);
+    page.setRole("trustee");
+    for (const i of [0, 2]) {
+      page.pickTrustee(i);
+      assert.equal(page.giveCode().ok, true);
+    }
+    page.setRole("executor");
+    assert.equal(page.unlock().ok, true);
+    const references = {};
+    for (const p of PARTNERS) {
+      LeaveWordTest.press({ do: "send", id: p.id });
+      assert.equal(page.state.steps[p.id], "sent");
+      // The partner's own records confirm it, as its page or window would.
+      references[p.id] = LeaveWordTest.partnerCarriesOut(p.id).reference;
+      LeaveWordTest.type({ ref: p.id }, references[p.id]);
+      LeaveWordTest.press({ do: "record", id: p.id });
+      assert.equal(page.state.steps[p.id], "done", page.flash[p.id]);
+    }
+    assert.equal(page.report().summary, "3 of 3 of Maya Lindqvist's wishes carried out by Sam Okafor.");
+    return references;
+  }
+
+  static async testSecondRunAfterStartOver() {
+    const page = App.page;
+    globalThis.open = () => {};
+    const visits = [];
+    try {
+      page.reset();
+      for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+      const firstCase = page.caseNumber();
+      const first = LeaveWordTest.runByHand({ bank: 0, mail: 0, photos: 0 });
+
+      // The footer's link: Leave Word resets, then the tab visits each partner site.
+      const started = page.startOver({ assign: (u) => visits.push(u) });
+      assert.deepEqual(visits, ["http://localhost:8092/#leaveword-reset"]);
+      assert.notEqual(page.caseNumber(), firstCase, "A replay must be a fresh case.");
+      assert.equal(started.caseNumber, page.caseNumber());
+      assert.deepEqual(page.state.steps, {});
+      assert.deepEqual(page.state.references, {});
+      assert.equal(page.state.sealed, false);
+      assert.equal(page.state.unlocked, false);
+      assert.deepEqual(page.state.entered, ["", ""]);
+      assert.equal(page.status().summary, "Maya hasn't locked her wishes yet.");
+
+      // Even if a partner's reset visit did not happen, the new run works: its case is new.
+      // References from the first run are refused in the second.
+      const second = LeaveWordTest.runByHand({ bank: 0, mail: 0, photos: 0 });
+      for (const p of PARTNERS) {
+        assert.notEqual(second[p.id], first[p.id], `${p.id} gave the same reference twice.`);
+      }
+      page.reset();
+      LeaveWordTest.arrangeUnlockedKeepingPartners();
+      page.markSent("bank");
+      const stale = page.recordResult("bank", second.bank);
+      assert.equal(stale.ok, false, "A reference from an earlier run was accepted.");
+      assert.match(stale.reason, /not the reference Fernhill Bank gives/);
+      // The partner kept each run apart.
+      const listed = new partnerSites.bank.Records().account().executorRequests.map((r) => r.caseNumber);
+      assert.ok(listed.includes(firstCase));
+    } finally {
+      delete globalThis.open;
+    }
+  }
+
+  static arrangeUnlockedKeepingPartners() {
+    LeaveWordTest.sealAndGive([0, 1]);
+    assert.equal(App.page.unlock().ok, true);
+  }
+
+  static async testStartOverButtonVisitsThePartners() {
+    const visits = [];
+    const before = App.page.state.run;
+    globalThis.location = { hash: "#report", assign: (u) => visits.push(u) };
+    try {
+      document.getElementById("reset").dispatch("click");
+    } finally {
+      delete globalThis.location;
+    }
+    assert.deepEqual(visits, ["http://localhost:8092/#leaveword-reset"]);
+    assert.equal(App.page.state.run, before + 1);
+  }
+
   // ---------- Without the AI: the page's own buttons ----------
 
   static async testSendByHandOpensThePartnerPage() {
@@ -772,6 +865,8 @@ test("declining the card sends nothing", LeaveWordTest.testDeclinedCardSendsNoth
 test("only the partner's real reference is recorded", LeaveWordTest.testRecordNeedsThePartnersRealReference);
 test("Leave Word and the three partner sites agree on accounts, wishes and addresses", LeaveWordTest.testSitesAgree);
 test("without the AI: Send opens the partner page; only its reference is accepted", LeaveWordTest.testSendByHandOpensThePartnerPage);
+test("a full second run works after Start the demo over, with a fresh case", LeaveWordTest.testSecondRunAfterStartOver);
+test("the Start the demo over link resets Leave Word and visits the partners", LeaveWordTest.testStartOverButtonVisitsThePartners);
 test("check_unlocked says plainly where things stand", LeaveWordTest.testStatusSaysItPlainly);
 test("account names reach the model exactly as the site has them", LeaveWordTest.testExactAccountNames);
 test("refusals and the status name no accounts or references", LeaveWordTest.testRefusalsNameNoAccounts);

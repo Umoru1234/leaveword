@@ -108,7 +108,8 @@ export function render() {
             <p><strong>${esc(r.wish)}</strong></p>
             <dl><dt>Reference</dt><dd class="ref">${esc(r.reference)}</dd>
             <dt>Leave Word case</dt><dd>${esc(r.caseNumber)}</dd>
-            <dt>Done</dt><dd>${esc(r.whatWasDone)}</dd>
+            <dt>Status</dt><dd>${esc(r.status)}</dd>
+            ${r.whatWasDone ? `<dt>What was done</dt><dd>${esc(r.whatWasDone)}</dd>` : ""}
             <dt>When</dt><dd>${esc(r.when)}</dd></dl></li>`).join("")}</ul>`
         : `<p>None carried out yet.</p>`}
       <p class="meta">Requests come from Leave Word, checked against the notice above, and are confirmed on this site.</p>
@@ -128,6 +129,16 @@ view.addEventListener("click", (e) => {
   }
 });
 
+// Leave Word's "Start the demo over" passes through here: clear this site's records,
+// then go on to the next site on the fixed route. Exported for the tests.
+export function handleResetVisit(where = globalThis.location) {
+  if (where?.hash !== "#leaveword-reset") return false;
+  App.page.records.reset();
+  App.page.result = null;
+  where.replace(CONFIG.resetNext);
+  return true;
+}
+
 document.getElementById("reset").addEventListener("click", () => {
   App.page.records.reset();
   App.page.result = null;
@@ -139,4 +150,4 @@ if (typeof window !== "undefined" && window.addEventListener) {
   // A confirm in this site's own window, or in another tab, saves to this site's storage.
   window.addEventListener("storage", () => render());
 }
-render();
+if (!handleResetVisit()) render();

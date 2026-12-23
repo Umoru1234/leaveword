@@ -3,6 +3,16 @@
 export const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
 export const LEAVE_WORD_ORIGIN = "http://127.0.0.1:8091";
 
+// "Start the demo over" in Leave Word visits each partner in this order, in the same tab.
+// Each one clears its own records, then goes on to the next, and the last goes back to
+// Leave Word. The route is fixed here, so the reset link cannot send anyone elsewhere.
+export const RESET_ROUTE = [
+  "http://localhost:8092/#leaveword-reset",
+  "http://localhost:8093/#leaveword-reset",
+  "http://localhost:8094/#leaveword-reset",
+  `${LEAVE_WORD_ORIGIN}/#home`,
+];
+
 const NOTICE = {
   ...CASE,
   received: "2 December 2026",
@@ -18,6 +28,7 @@ export const PARTNERS = [
     kind: "bank",
     things: "current accounts, savings and help for families after a death",
     port: 8092,
+    resetNext: RESET_ROUTE[1],
     color: "#1f3a5f",
     soft: "#eef2f7",
     prefix: "FB",
@@ -44,6 +55,7 @@ export const PARTNERS = [
     kind: "email",
     things: "email inboxes and help for families after a death",
     port: 8093,
+    resetNext: RESET_ROUTE[2],
     color: "#9a3f12",
     soft: "#fbf1ea",
     prefix: "PM",
@@ -71,6 +83,7 @@ export const PARTNERS = [
     kind: "photos",
     things: "photo libraries, shared albums and help for families after a death",
     port: 8094,
+    resetNext: RESET_ROUTE[3],
     color: "#5b3f8c",
     soft: "#f3eff9",
     prefix: "LP",

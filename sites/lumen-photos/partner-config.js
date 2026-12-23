@@ -7,6 +7,7 @@ export const CONFIG = {
   "kind": "photos",
   "things": "photo libraries, shared albums and help for families after a death",
   "port": 8094,
+  "resetNext": "http://127.0.0.1:8091/#home",
   "color": "#5b3f8c",
   "soft": "#f3eff9",
   "prefix": "LP",

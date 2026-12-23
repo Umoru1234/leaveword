@@ -18,8 +18,14 @@ const TRUSTEES = [
   { name: "Ines Moreau", relation: "family lawyer", code: "W2HN-5PZE" },
 ];
 
-// Maya's case, as the made-up registry and each partner site have it on file.
+// Maya's case, as the made-up registry and each partner site have it on file. Each run
+// of the demo adds its run number, such as LW-2026-0147-R2, so a replay is a fresh case
+// and references from an earlier run cannot be used again.
 const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
+
+// "Start the demo over" then visits each partner site in this tab, so each clears its own
+// records (the browser lets only a site clear its own), and the last one comes back here.
+const RESET_TOUR = "http://localhost:8092/#leaveword-reset";
 
 // Each account and the partner site that holds it. The same object feeds the page's
 // links and the assistant's reads.
@@ -59,6 +65,7 @@ const START = {
   sealed: false,
   entered: ["", ""],
   unlocked: false,
+  run: 1,             // which run of the demo; part of the case number
   steps: {},          // per account: "sent" (Sam allowed sending), then "done"
   references: {},     // per account: the partner's reference, once done
   log: [],            // what happened, for the final report
@@ -210,8 +217,10 @@ export class LeaveWordPage {
   // Only the case number, the certificate reference, that account's reference and
   // Maya's wish for that one account. No trustee code and no other wish, ever.
 
+  caseNumber() { return `${CASE.caseNumber}-R${this.state.run}`; }
+
   sends(acc) {
-    return { caseNumber: CASE.caseNumber, certificateRef: CASE.certificateRef, accountRef: acc.accountRef, wish: this.wishText(acc) };
+    return { caseNumber: this.caseNumber(), certificateRef: CASE.certificateRef, accountRef: acc.accountRef, wish: this.wishText(acc) };
   }
 
   // The exact message, short enough for the consent card to show all of it (140).
@@ -366,14 +375,23 @@ export class LeaveWordPage {
     return { ok: true };
   }
 
+  // Clear Leave Word and start a new run, with a new case number.
   reset() {
+    const run = (Number(this.state.run) || 1) + 1;
     this.typed = {};
     this.flash = {};
-    this.state = structuredClone(START);
+    this.state = { ...structuredClone(START), run };
     this.save();
     showScreen("home");
     render();
-    return { ok: true };
+    return { ok: true, run, caseNumber: this.caseNumber() };
+  }
+
+  // The footer's "Start the demo over": reset here, then let each partner site reset.
+  startOver(where = globalThis.location) {
+    const result = this.reset();
+    where?.assign?.(RESET_TOUR);
+    return { ...result, tour: RESET_TOUR };
   }
 }
 
@@ -614,7 +632,7 @@ view.addEventListener("click", (e) => {
   }
 });
 
-document.getElementById("reset").addEventListener("click", () => App.page.reset());
+document.getElementById("reset").addEventListener("click", () => App.page.startOver());
 
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("hashchange", render);

@@ -22,7 +22,7 @@ const { CONFIG } = await import("../partner-config.js");
 const BASE = `http://localhost:${CONFIG.port}`;
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
-const { App, render } = await import("../app.js");
+const { App, render, handleResetVisit } = await import("../app.js");
 const { registerActions } = await import("../site-actions.js");
 const { AssistantMount } = await import("../site.js");
 const bridge = await import("../bridge/bridge-actions.js");
@@ -140,7 +140,7 @@ test("a wish this site cannot do, or a wrong claim, opens no window", async () =
     assert.equal(r.ok, false);
   }
   assert.equal(document.body.children.length, count, "A window opened for a request the site refuses.");
-  assert.equal(new Records().state.done, null);
+  assert.deepEqual(new Records().state.done, {});
 });
 
 function windowButtons() {
@@ -163,13 +163,13 @@ test("the confirm window waits for the visitor; declining changes nothing", asyn
   const call = Promise.resolve(shared.get("carry_out_wish").execute({ ...GOOD, wish: WISH }, { callerOrigin: "http://127.0.0.1:8091" })).then((r) => { settled = true; return r; });
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(settled, false, "The change finished before the visitor answered.");
-  assert.equal(new Records().state.done, null);
+  assert.deepEqual(new Records().state.done, {});
   const { found } = windowButtons();
   found["Don't do this"].dispatch("click");
   const r = await call;
   assert.equal(r.ok, false);
   assert.match(r.reason, /Nothing changed/);
-  assert.equal(new Records().state.done, null);
+  assert.deepEqual(new Records().state.done, {});
 });
 
 test("confirming in the window carries out the wish and returns the reference", async () => {
@@ -186,7 +186,7 @@ test("confirming in the window carries out the wish and returns the reference", 
   assert.equal(r.whatWasDone, CONFIG.wishes.at(-1).done);
   assert.deepEqual(Object.keys(r).sort(), ["account", "note", "ok", "reference", "site", "whatWasDone", "wish"]);
   // The page on this site sees it too, and a second request is refused.
-  assert.equal(new Records().state.done.reference, r.reference);
+  assert.equal(new Records().state.done[GOOD.caseNumber].reference, r.reference);
   const again = await shared.get("carry_out_wish").execute({ ...GOOD, wish }, { callerOrigin: "http://127.0.0.1:8091" });
   assert.equal(again.ok, false);
   assert.match(again.reason, /already carried out/);
@@ -198,7 +198,7 @@ test("without the AI: a request in the address is confirmed on the page", () => 
   const view = document.getElementById("view");
   view.dispatch("click", { target: { closest: () => ({ dataset: { do: "decline" } }) } });
   assert.equal(App.page.result.ok, false);
-  assert.equal(new Records().state.done, null);
+  assert.deepEqual(new Records().state.done, {});
   App.page.result = null;
   view.dispatch("click", { target: { closest: () => ({ dataset: { do: "confirm" } }) } });
   assert.equal(App.page.result.ok, true);
@@ -261,6 +261,67 @@ test("the confirm window says what will happen, then Done", async () => {
   found["Confirm this change"].dispatch("click");
   await call;
   assert.match(text(box), /Done/);
+});
+
+test("a case with a demo run number is accepted; other case numbers are not", () => {
+  fresh();
+  const records = new Records();
+  for (const ok of ["LW-2026-0147", "LW-2026-0147-R1", "lw-2026-0147-r2", "LW-2026-0147-R9999"]) {
+    assert.equal(records.checkClaim({ ...GOOD, caseNumber: ok }).ok, true, ok);
+  }
+  for (const bad of ["LW-2026-0147-R0", "LW-2026-0147-R10000", "LW-2026-0147-X1", "LW-2026-0147R2", "LW-2026-0148-R2", "XLW-2026-0147-R2"]) {
+    const r = records.checkClaim({ ...GOOD, caseNumber: bad });
+    assert.equal(r.ok, false, `${bad} was accepted.`);
+    assert.equal(r.field, "caseNumber");
+  }
+});
+
+test("each run's request is kept apart, so an old run never blocks a replay", () => {
+  fresh();
+  const first = new Records().carryOut({ ...GOOD, caseNumber: "LW-2026-0147-R1", wish: WISH });
+  assert.equal(first.ok, true);
+  assert.equal(new Records().carryOut({ ...GOOD, caseNumber: "LW-2026-0147-R1", wish: WISH }).ok, false);
+  const second = new Records().carryOut({ ...GOOD, caseNumber: "LW-2026-0147-R2", wish: WISH });
+  assert.equal(second.ok, true, second.reason);
+  assert.notEqual(second.reference, first.reference, "A new run must get a new reference.");
+  const listed = new Records().account().executorRequests;
+  assert.deepEqual(listed.map((r) => r.caseNumber), ["LW-2026-0147-R1", "LW-2026-0147-R2"]);
+  assert.deepEqual(listed.map((r) => r.status), ["Done", "Done"]);
+});
+
+test("the Executor requests list shows Status: Done and what was done", () => {
+  fresh();
+  new Records().carryOut({ ...GOOD, wish: WISH });
+  render();
+  const html = document.getElementById("view").innerHTML;
+  const requests = html.slice(html.indexOf('id="executor-requests"'));
+  assert.match(requests, /<dt>Status<\/dt><dd>Done<\/dd>/);
+  assert.ok(requests.includes(`<dt>What was done</dt><dd>${CONFIG.wishes[0].done}</dd>`));
+  assert.doesNotMatch(requests, /<dt>Done<\/dt>/, "A bare Done label is still there.");
+});
+
+test("Leave Word's reset visit clears this site, then goes on along the fixed route", () => {
+  fresh();
+  new Records().carryOut({ ...GOOD, wish: WISH });
+  const went = [];
+  assert.equal(handleResetVisit({ hash: "#home", replace: (u) => went.push(u) }), false);
+  assert.equal(Object.keys(new Records().state.done).length, 1, "A normal visit must not reset anything.");
+  assert.equal(handleResetVisit({ hash: "#leaveword-reset", replace: (u) => went.push(u) }), true);
+  assert.deepEqual(new Records().state.done, {});
+  assert.deepEqual(went, [CONFIG.resetNext]);
+  const route = ["http://localhost:8092/#leaveword-reset", "http://localhost:8093/#leaveword-reset", "http://localhost:8094/#leaveword-reset", "http://127.0.0.1:8091/#home"];
+  assert.equal(CONFIG.resetNext, route[route.indexOf(`http://localhost:${CONFIG.port}/#leaveword-reset`) + 1]);
+});
+
+test("this site's own Reset this demo link clears only this site", async () => {
+  fresh();
+  new Records().carryOut({ ...GOOD, wish: WISH });
+  globalThis.localStorage.setItem("leaveword", "untouched");
+  document.getElementById("reset").dispatch("click");
+  assert.deepEqual(new Records().state.done, {});
+  assert.equal(globalThis.localStorage.getItem("leaveword"), "untouched");
+  globalThis.localStorage.removeItem("leaveword");
+  assert.match(await readFile(new URL("../index.html", import.meta.url), "utf8"), />Reset this demo</);
 });
 
 test("card headings start at the top of the card, here and on Leave Word", async () => {

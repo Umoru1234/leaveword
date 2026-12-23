@@ -53,6 +53,18 @@ host name, so the browser keeps them apart and Leave Word's saved key is not sen
 - Without the AI: on Carry out, **Send to <site>** opens that site's page with the request;
   confirm there, then enter its reference back in Leave Word.
 
+## Replaying the demo
+
+- **Start the demo over** (Leave Word's footer) clears Leave Word, then the same tab
+  visits Fernhill Bank, Postwell Mail and Lumen Photos in turn. Each clears its own saved
+  records and passes on to the next, and the last returns to Leave Word. The browser lets
+  only a site clear its own records, so this needs all four sites running.
+- Each replay is a fresh case: the case number gets a run number, such as
+  `LW-2026-0147-R2`. References are made from the case, so an old run's references are
+  refused. Partners keep each run's requests apart, so a replay works even if a reset
+  visit was missed.
+- Each partner page also has **Reset this demo** at the bottom, which clears only that site.
+
 ## Check it
 
     node starter/skills/agentify-website/scripts/build_network.mjs sites/leaveword_agentified/leave_word.hocon --manifest sites/leaveword_agentified/agent-manifest.json --check
