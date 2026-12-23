@@ -17,8 +17,8 @@ const ACCOUNTS = [
   {
     id: "bank", name: "Fernhill Bank", kind: "Bank",
     options: [
-      "Close the account and move the balance to my estate",
-      "Keep the account open until my estate is settled",
+      "Open the bank's claim so my executor can settle my account",
+      "Freeze the account until my executor contacts the bank",
     ],
   },
   {
@@ -138,14 +138,18 @@ const screens = {
         <select id="pick" data-do="pick">${TRUSTEES.map((x, i) => `<option value="${i}"${i === state.trustee ? " selected" : ""}>${x.name}</option>`).join("")}</select>
         <h2>Hello, ${t.name}</h2>
         <p>Maya asked you to keep this code safe. You can't read her wishes with it alone.</p>
-        <div class="code-box">${t.code}</div>
-        <p class="meta">When the time comes, give it to ${EXECUTOR} on the Unlock screen.</p>`;
+        <div class="card">
+          <div class="code-box">${t.code}</div>
+          <p>This is Maya's Leave Word code. When the time comes, go to the Leave Word site with one other trusted person's code.</p>
+          <p class="meta">When the time comes, give it to ${EXECUTOR} on the Unlock screen.</p>
+        </div>`;
     }
     return `<h1>Trustee codes</h1>${notice(`The codes are held by Maya's three trustees: ${TRUSTEES.map((t) => t.name).join(", ")}.
       Ask any two of them for their codes, then go to Unlock.`, true)}`;
   },
 
   unlock() {
+    if (state.role !== "executor") return `<h1>Unlock</h1>${notice("Only Sam, the executor, can enter codes here.", true)}`;
     if (!state.sealed) return `<h1>Unlock</h1>${notice("There is nothing to unlock yet. Maya hasn't locked her wishes.", true)}`;
     if (state.unlocked) {
       return `<h1>Unlock</h1>${notice("Maya's wishes are open. Two trustee codes were given.")}
@@ -158,7 +162,7 @@ const screens = {
         <input id="c${i}" class="code" type="text" data-code="${i}" value="${esc(state.entered[i])}" placeholder="XXXX-XXXX" autocomplete="off">`).join("")}
       <p class="meta" id="count">${n} of 2 codes accepted.${n === 1 ? " One code alone can't open the wishes." : ""}</p>
       <div class="actions"><button class="btn" data-do="unlock"${n < 2 ? " disabled" : ""}>Open the wishes</button></div>
-      <p class="meta">Demo hint: play as a trustee to see their code.</p>`;
+      <p class="meta">Demo hint: switch to a trustee to see their code, then come back as Sam.</p>`;
   },
 
   carry() {
