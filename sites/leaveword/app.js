@@ -142,7 +142,8 @@ const screens = {
           <div class="code-box">${t.code}</div>
           <p>This is Maya's Leave Word code. When the time comes, go to the Leave Word site with one other trusted person's code.</p>
           <p class="meta">When the time comes, give it to ${EXECUTOR} on the Unlock screen.</p>
-        </div>`;
+        </div>
+        ${giveControl(t)}`;
     }
     return `<h1>Trustee codes</h1>${notice(`The codes are held by Maya's three trustees: ${TRUSTEES.map((t) => t.name).join(", ")}.
       Ask any two of them for their codes, then go to Unlock.`, true)}`;
@@ -199,6 +200,18 @@ const screens = {
   },
 };
 
+// ---------- Handing a code to Sam ----------
+
+// A code counts as given while it sits in one of Sam's code boxes.
+const isGiven = (t) => state.entered.some((c) => c.trim().toUpperCase() === t.code);
+
+function giveControl(t) {
+  if (isGiven(t)) return `<div class="row"><span class="tag done">Given to Sam</span></div>`;
+  if (state.unlocked) return "";
+  if (!state.entered.some((c) => !c.trim())) return `<p class="meta">Sam already has two codes.</p>`;
+  return `<button class="btn ghost" data-do="give">Give to Sam</button>`;
+}
+
 // ---------- Codes check (pretend) ----------
 
 function validCodes() {
@@ -252,6 +265,13 @@ view.addEventListener("click", (e) => {
       if (validCodes().length < 2) return;
       state.unlocked = true;
       note(`Wishes opened with codes from ${validCodes().map((i) => TRUSTEES[i].name).join(" and ")}.`); break;
+    case "give": {
+      const t = TRUSTEES[state.trustee];
+      const slot = state.entered.findIndex((c) => !c.trim());
+      if (isGiven(t) || slot < 0) return;
+      state.entered[slot] = t.code;
+      note(`${t.name} gave their code to Sam.`); break;
+    }
     case "allow":
       state.steps[acc.id] = "allowed"; note(`${who()} allowed contact with ${acc.name}.`); break;
     case "confirm":
