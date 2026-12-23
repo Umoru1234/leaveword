@@ -32,8 +32,8 @@ export const PARTNERS = [
     ],
     notice: NOTICE,
     wishes: [
-      { wish: "Open the bank's claim so my executor can settle my account", done: "Executor claim opened. The executor can now settle the account with the bank." },
-      { wish: "Freeze the account until my executor contacts the bank", done: "Account frozen. No payments in or out until the executor contacts the bank." },
+      { wish: "Open the bank's claim so my executor can settle my account", willDo: "the executor claim will be opened, so the executor can settle the account with the bank.", done: "Executor claim opened. The executor can now settle the account with the bank." },
+      { wish: "Freeze the account until my executor contacts the bank", willDo: "the account will be frozen, with no payments in or out until the executor contacts the bank.", done: "Account frozen. No payments in or out until the executor contacts the bank." },
     ],
   },
   {
@@ -58,9 +58,9 @@ export const PARTNERS = [
     ],
     notice: NOTICE,
     wishes: [
-      { wish: "Send my goodbye note to my contacts, then close the inbox", done: "Goodbye note sent to the inbox's contacts. The inbox closes in 30 days." },
-      { wish: "Close the inbox quietly", done: "Inbox closed. No messages were sent." },
-      { wish: "Keep the inbox for one year, then close it", done: "Inbox kept for one year. It closes on its own after that." },
+      { wish: "Send my goodbye note to my contacts, then close the inbox", willDo: "Maya's goodbye note will be sent to the inbox's contacts, and the inbox will close in 30 days.", done: "Goodbye note sent to the inbox's contacts. The inbox closes in 30 days." },
+      { wish: "Close the inbox quietly", willDo: "the inbox will be closed, and no messages will be sent.", done: "Inbox closed. No messages were sent." },
+      { wish: "Keep the inbox for one year, then close it", willDo: "the inbox will be kept for one year, then closed.", done: "Inbox kept for one year. It closes on its own after that." },
     ],
   },
   {
@@ -85,9 +85,9 @@ export const PARTNERS = [
     ],
     notice: NOTICE,
     wishes: [
-      { wish: "Give a full copy to my sister, then close the account", done: "A full copy is being prepared for the account holder's sister. The account closes once it is collected." },
-      { wish: "Turn the account into a memorial album", done: "The library is now a memorial album. Nothing can be added or deleted." },
-      { wish: "Delete everything", done: "Deletion started. Everything in the library is gone within 7 days." },
+      { wish: "Give a full copy to my sister, then close the account", willDo: "a full copy will be prepared for the account holder's sister, and the account will close once it is collected.", done: "A full copy is being prepared for the account holder's sister. The account closes once it is collected." },
+      { wish: "Turn the account into a memorial album", willDo: "the library will become a memorial album, and nothing can be added or deleted.", done: "The library is now a memorial album. Nothing can be added or deleted." },
+      { wish: "Delete everything", willDo: "everything in the library will be deleted within 7 days.", done: "Deletion started. Everything in the library is gone within 7 days." },
     ],
   },
 ];

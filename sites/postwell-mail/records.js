@@ -33,6 +33,9 @@ export class Records {
 
   save() { this.storage?.setItem(STORE_KEY, JSON.stringify(this.state)); }
 
+  // Read the saved records again, so a change made in another tab or window shows.
+  reload() { this.state = this.load(); }
+
   static wishes() { return CONFIG.wishes.map((w) => w.wish); }
 
   // What this site shows about the account. The death notice is on file here.
@@ -45,9 +48,15 @@ export class Records {
       details: Object.fromEntries(CONFIG.details),
       deathNoticeOnFile: `Death certificate ${CONFIG.notice.certificateRef}, received ${CONFIG.notice.received} from ${CONFIG.notice.from}, for Leave Word case ${CONFIG.notice.caseNumber}.`,
       wishesThisSiteCanCarryOut: Records.wishes(),
-      executorRequest: this.state.done
-        ? `Done on ${this.state.done.at}: ${this.state.done.wish} (reference ${this.state.done.reference})`
-        : "None carried out yet.",
+      executorRequests: this.state.done
+        ? [{
+          wish: this.state.done.wish,
+          reference: this.state.done.reference,
+          caseNumber: this.state.done.caseNumber || CONFIG.notice.caseNumber,
+          whatWasDone: this.state.done.whatWasDone || "",
+          when: this.state.done.at,
+        }]
+        : [],
     };
   }
 
@@ -88,7 +97,9 @@ export class Records {
       ok: true,
       account: CONFIG.accountLabel,
       wish: found.wish,
-      willDo: found.done,
+      // What WILL happen, for the page and windows before the visitor confirms.
+      willDo: found.willDo,
+      done: found.done,
       caseNumber: CONFIG.notice.caseNumber,
       certificateRef: CONFIG.notice.certificateRef,
       accountRef: CONFIG.accountRef,
@@ -100,7 +111,7 @@ export class Records {
     const check = this.checkWish(args);
     if (!check.ok) return check;
     const reference = partnerReference(CONFIG.prefix, check.caseNumber, check.accountRef, check.wish);
-    this.state.done = { wish: check.wish, reference, at: new Date().toLocaleString() };
+    this.state.done = { wish: check.wish, reference, caseNumber: check.caseNumber, whatWasDone: check.done, at: new Date().toLocaleString() };
     this.save();
     return {
       ok: true,
@@ -108,7 +119,7 @@ export class Records {
       reference,
       account: check.account,
       wish: check.wish,
-      whatWasDone: check.willDo,
+      whatWasDone: check.done,
     };
   }
 

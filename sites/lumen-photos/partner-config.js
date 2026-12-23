@@ -37,14 +37,17 @@ export const CONFIG = {
   "wishes": [
     {
       "wish": "Give a full copy to my sister, then close the account",
+      "willDo": "a full copy will be prepared for the account holder's sister, and the account will close once it is collected.",
       "done": "A full copy is being prepared for the account holder's sister. The account closes once it is collected."
     },
     {
       "wish": "Turn the account into a memorial album",
+      "willDo": "the library will become a memorial album, and nothing can be added or deleted.",
       "done": "The library is now a memorial album. Nothing can be added or deleted."
     },
     {
       "wish": "Delete everything",
+      "willDo": "everything in the library will be deleted within 7 days.",
       "done": "Deletion started. Everything in the library is gone within 7 days."
     }
   ],

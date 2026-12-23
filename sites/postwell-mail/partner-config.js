@@ -37,14 +37,17 @@ export const CONFIG = {
   "wishes": [
     {
       "wish": "Send my goodbye note to my contacts, then close the inbox",
+      "willDo": "Maya's goodbye note will be sent to the inbox's contacts, and the inbox will close in 30 days.",
       "done": "Goodbye note sent to the inbox's contacts. The inbox closes in 30 days."
     },
     {
       "wish": "Close the inbox quietly",
+      "willDo": "the inbox will be closed, and no messages will be sent.",
       "done": "Inbox closed. No messages were sent."
     },
     {
       "wish": "Keep the inbox for one year, then close it",
+      "willDo": "the inbox will be kept for one year, then closed.",
       "done": "Inbox kept for one year. It closes on its own after that."
     }
   ],

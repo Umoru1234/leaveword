@@ -196,3 +196,13 @@ dd { margin: 0; }
 .btn { border-color: var(--accent); background: var(--accent); }
 .btn.ghost { color: var(--ink); border-color: var(--ink); }
 main.window { max-width: 40rem; }
+ul.requests { list-style: none; padding: 0; margin: 0 0 1rem; }
+ul.requests li { border-top: 1px solid var(--line); padding-top: .75rem; }
+ul.requests dl { margin: .5rem 0 0; }
+/* Cards: whatever comes first sits at the top, with even space under each heading. */
+.card > :first-child,
+.card > .row:first-child h3,
+.card > .row:first-child > div > :first-child { margin-top: 0; }
+.card h2 { margin: 0 0 .75rem; }
+.card > :last-child { margin-bottom: 0; }
+

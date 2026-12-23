@@ -227,7 +227,7 @@ export class AssistantMount {
         "Death certificate": check.certificateRef,
         "Account": check.account,
         "Maya's wish": check.wish,
-        "What we will do": check.willDo,
+        "If you confirm": check.willDo.charAt(0).toUpperCase() + check.willDo.slice(1),
       };
     }
     return {};

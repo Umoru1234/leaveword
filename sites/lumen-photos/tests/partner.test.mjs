@@ -22,7 +22,7 @@ const { CONFIG } = await import("../partner-config.js");
 const BASE = `http://localhost:${CONFIG.port}`;
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
-const { App } = await import("../app.js");
+const { App, render } = await import("../app.js");
 const { registerActions } = await import("../site-actions.js");
 const { AssistantMount } = await import("../site.js");
 const bridge = await import("../bridge/bridge-actions.js");
@@ -205,6 +205,70 @@ test("without the AI: a request in the address is confirmed on the page", () => 
   assert.equal(App.page.result.reference, partnerReference(CONFIG.prefix, GOOD.caseNumber, GOOD.accountRef, WISH));
   assert.match(view.innerHTML, new RegExp(App.page.result.reference));
   globalThis.location.hash = "";
+});
+
+test("before Confirm the page says what WILL happen; after, it says Done and lists the request", () => {
+  fresh();
+  const view = document.getElementById("view");
+  for (const w of CONFIG.wishes) {
+    fresh();
+    globalThis.location.hash = "#leaveword=" + encodeURIComponent(JSON.stringify({ ...GOOD, wish: w.wish }));
+    render();
+    const before = view.innerHTML;
+    assert.ok(before.includes(`<p class="ok" id="will-happen">Checked against our records: the claim matches. If you confirm, ${w.willDo}</p>`), "The green line does not say what will happen.");
+    assert.match(before, /If you confirm, /);
+    assert.match(w.willDo, / will /, `"${w.willDo}" is not about what will happen.`);
+    assert.ok(!before.includes(w.done), "The page says it is done before Confirm.");
+    assert.ok(!/<h2>Done<\/h2>/.test(before));
+    assert.match(before, /None carried out yet\./);
+    view.dispatch("click", { target: { closest: () => ({ dataset: { do: "confirm" } }) } });
+    const after = view.innerHTML;
+    const ref = App.page.result.reference;
+    assert.match(after, /<h2>Done<\/h2>/);
+    assert.ok(!after.includes("If you confirm, "), "The page still says what will happen after Confirm.");
+    const requests = after.slice(after.indexOf('id="executor-requests"'));
+    assert.ok(requests.includes(ref), "The Executor requests section does not list the reference.");
+    assert.ok(requests.includes("LW-2026-0147"));
+    assert.ok(!requests.includes("None carried out yet."));
+  }
+  globalThis.location.hash = "";
+});
+
+test("a confirm made in this site's own window shows on the page when it redraws", () => {
+  fresh();
+  render();
+  const view = document.getElementById("view");
+  assert.match(view.innerHTML, /None carried out yet\./);
+  // The confirm window is another copy of the page code, with the same saved records.
+  const done = new Records().carryOut({ ...GOOD, wish: WISH });
+  render();
+  const requests = view.innerHTML.slice(view.innerHTML.indexOf('id="executor-requests"'));
+  assert.ok(requests.includes(done.reference));
+});
+
+test("the confirm window says what will happen, then Done", async () => {
+  fresh();
+  const shared = await sharedActions();
+  const call = shared.get("carry_out_wish").execute({ ...GOOD, wish: WISH }, { callerOrigin: "http://127.0.0.1:8091" });
+  await new Promise((r) => setTimeout(r, 1));
+  const { box, found } = windowButtons();
+  const text = (el) => [el.textContent || "", ...(el.children || []).map(text)].join(" ");
+  const before = text(box);
+  const will = CONFIG.wishes[0].willDo;
+  assert.ok(before.includes("If you confirm"));
+  assert.ok(before.includes(will.charAt(0).toUpperCase() + will.slice(1)));
+  assert.ok(!before.includes("Done"));
+  found["Confirm this change"].dispatch("click");
+  await call;
+  assert.match(text(box), /Done/);
+});
+
+test("card headings start at the top of the card, here and on Leave Word", async () => {
+  for (const file of [new URL("../styles.css", import.meta.url), new URL("../../leaveword_agentified/styles.css", import.meta.url)]) {
+    const css = await readFile(file, "utf8");
+    assert.ok(css.includes(".card > :first-child,"), `${file.pathname} lacks the card rule.`);
+    assert.match(css, /\.card h2 \{ margin: 0 0 \.75rem; \}/);
+  }
 });
 
 test("the page's own chat has a dialog that shows the real request, or refuses", () => {

@@ -56,7 +56,7 @@ function requestPanel(page) {
   if (page.result?.ok) {
     return `<section class="card request" id="request-panel">
       <h2>Done</h2>
-      <p>${esc(page.result.whatWasDone)}</p>
+      <p class="ok">${esc(page.result.whatWasDone)}</p>
       <p>Reference for Leave Word: <strong class="ref" id="done-reference">${esc(page.result.reference)}</strong></p>
       <p class="meta">Copy this reference into Leave Word's Carry out screen. You can close this tab.</p>
     </section>`;
@@ -76,16 +76,18 @@ function requestPanel(page) {
     <p>Maya Lindqvist's executor asks ${esc(CONFIG.name)} to carry out this wish.</p>
     <dl>${rows}</dl>
     ${check.ok
-      ? `<p class="ok">Checked against our records: the claim matches. ${esc(check.willDo)}</p>
+      ? `<p class="ok" id="will-happen">Checked against our records: the claim matches. If you confirm, ${esc(check.willDo)}</p>
          <div class="actions"><button class="btn" data-do="confirm">Confirm this change</button>
          <button class="btn ghost" data-do="decline">Don't do this</button></div>`
       : `<p class="bad">${esc(check.reason)}</p>`}
   </section>`;
 }
 
-function render() {
+// Draw the page from the saved records. Exported so tests can redraw it.
+export function render() {
   const page = App.page;
   if (!page) return;
+  page.records.reload();
   const a = page.getAccount();
   view.innerHTML = `
     ${requestPanel(page)}
@@ -99,9 +101,16 @@ function render() {
       <h2>Death notice on file</h2>
       <p>${esc(a.deathNoticeOnFile)}</p>
     </section>
-    <section class="card">
+    <section class="card" id="executor-requests">
       <h2>Executor requests</h2>
-      <p>${esc(a.executorRequest)}</p>
+      ${a.executorRequests.length
+        ? `<ul class="requests">${a.executorRequests.map((r) => `<li>
+            <p><strong>${esc(r.wish)}</strong></p>
+            <dl><dt>Reference</dt><dd class="ref">${esc(r.reference)}</dd>
+            <dt>Leave Word case</dt><dd>${esc(r.caseNumber)}</dd>
+            <dt>Done</dt><dd>${esc(r.whatWasDone)}</dd>
+            <dt>When</dt><dd>${esc(r.when)}</dd></dl></li>`).join("")}</ul>`
+        : `<p>None carried out yet.</p>`}
       <p class="meta">Requests come from Leave Word, checked against the notice above, and are confirmed on this site.</p>
     </section>`;
 }
@@ -127,5 +136,7 @@ document.getElementById("reset").addEventListener("click", () => {
 
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("hashchange", () => { App.page.result = null; render(); });
+  // A confirm in this site's own window, or in another tab, saves to this site's storage.
+  window.addEventListener("storage", () => render());
 }
 render();

@@ -9,6 +9,8 @@ import { CONFIG } from "../partner-config.js";
 import { Records } from "../records.js";
 import { Schemas } from "../schemas.js";
 
+const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export class WishWindow {
   static CONFIRM_LABEL = "Confirm this change";
   static DECLINE_LABEL = "Don't do this";
@@ -57,7 +59,7 @@ export class WishWindow {
       ["Death certificate", state.check.certificateRef],
       ["Account", state.check.account],
       ["Maya's wish", state.check.wish],
-      ["What we will do", state.check.willDo],
+      ["If you confirm", sentence(state.check.willDo)],
     ]) {
       list.append(WishWindow.element("dt", label), WishWindow.element("dd", value));
     }

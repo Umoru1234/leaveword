@@ -65,6 +65,13 @@ p { margin: 0 0 1.2rem; }
 /* Account and step cards */
 .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; margin: 1rem 0; }
 .card h3 { font-weight: normal; font-size: 1.15rem; margin: 0 0 .2rem; }
+/* Cards: whatever comes first sits at the top, with even space under each heading. */
+.card > :first-child,
+.card > .row:first-child h3,
+.card > .row:first-child > div > :first-child { margin-top: 0; }
+.card h2 { margin: 0 0 .75rem; }
+.card > :last-child { margin-bottom: 0; }
+
 .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 label { display: block; font-size: 14px; color: var(--ink-soft); margin: 1rem 0 .3rem; }

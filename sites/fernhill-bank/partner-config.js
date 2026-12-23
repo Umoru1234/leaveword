@@ -37,10 +37,12 @@ export const CONFIG = {
   "wishes": [
     {
       "wish": "Open the bank's claim so my executor can settle my account",
+      "willDo": "the executor claim will be opened, so the executor can settle the account with the bank.",
       "done": "Executor claim opened. The executor can now settle the account with the bank."
     },
     {
       "wish": "Freeze the account until my executor contacts the bank",
+      "willDo": "the account will be frozen, with no payments in or out until the executor contacts the bank.",
       "done": "Account frozen. No payments in or out until the executor contacts the bank."
     }
   ],
