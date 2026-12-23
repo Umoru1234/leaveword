@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leave Word</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#home">Leave Word</a>
+    <div class="role" role="group" aria-label="Play as">
+      <span class="role-label">Playing as</span>
+      <button data-role="owner">Maya <small>owner</small></button>
+      <button data-role="trustee">A trustee</button>
+      <button data-role="executor">Sam <small>executor</small></button>
+    </div>
+  </header>
+
+  <nav class="steps" aria-label="Screens">
+    <a href="#setup"><span>1</span> Setup</a>
+    <a href="#codes"><span>2</span> Trustee codes</a>
+    <a href="#unlock"><span>3</span> Unlock</a>
+    <a href="#carry"><span>4</span> Carry out</a>
+    <a href="#report"><span>5</span> Final report</a>
+  </nav>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="foot">
+    Demo only. Every person, account and code here is made up.
+    <button id="reset" class="link">Start the demo over</button>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
