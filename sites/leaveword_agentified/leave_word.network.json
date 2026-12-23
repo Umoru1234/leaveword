@@ -10,7 +10,7 @@
     ]
   },
   "llm_config": {
-    "model_name": "google/gemma-4-31b-it:free"
+    "model_name": "z-ai/glm-5.3:free"
   },
   "max_steps": 12,
   "cruse": {

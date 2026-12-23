@@ -4,6 +4,8 @@
 // reviewDetails() below uses the page object's own read-only checks, imported by the
 // same URL index.html loads app.js from.
 import { App } from "./app.js";
+// Retries a busy free OpenRouter model with the next one (Leave Word's own file).
+import { ModelFallback } from "./model-fallback.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -47,6 +49,8 @@ export class AssistantMount {
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
+      // Before boot, so every model call goes through it.
+      ModelFallback.install(window);
       // Load the runtime here, so a missing or broken runtime is reported too.
       const { boot } = await import("./runtime/index.js");
       const booted = await boot("#agent-app", {
@@ -54,6 +58,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
+      ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;

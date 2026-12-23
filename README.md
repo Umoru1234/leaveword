@@ -16,9 +16,14 @@ Then open http://127.0.0.1:8091/ and use ⚙ AI model settings to connect OpenRo
 
 ## The assistant
 
-- Network `leave_word`, one agent `leave_word_assistant`, default model
-  `google/gemma-4-31b-it:free` on OpenRouter. Network URL when served locally:
-  `http://127.0.0.1:8091/leave_word`.
+- Network `leave_word`, one agent `leave_word_assistant`, on OpenRouter. Network URL
+  when served locally: `http://127.0.0.1:8091/leave_word`.
+- Free models with fallback (`model-fallback.js`): `z-ai/glm-5.3:free`, then
+  `nvidia/nemotron-3-ultra-550b-a55b:free`, then `google/gemma-4-31b-it:free`. A busy
+  model (HTTP 429) is quietly retried on the next one; the last one that answered goes
+  first next time. Each retry goes to the same OpenRouter address with the same headers.
+  It does not retry your account's own free daily limit, or a model you picked yourself.
+  The execution log (⚙ Developer) shows each busy model and "Answered by ...".
 - Actions (all rules are in `app.js`, not in the AI):
   - `check_unlocked` (read): locked or open, codes accepted, who is playing. Never codes or wishes.
   - `list_wishes` (read): each account and Maya's wish. Only Sam, only after 2 codes.

@@ -16,10 +16,10 @@
         ]
     },
 
-    # The model to use when the visitor picks none. A free OpenRouter model that makes
-    # tool calls; the runtime's Connect with OpenRouter button uses the same one.
+    # The model to use when the visitor picks none: the first of the three free
+    # OpenRouter models in model-fallback.js, which tries the next one after a 429.
     "llm_config": {
-        "model_name": "google/gemma-4-31b-it:free"
+        "model_name": "z-ai/glm-5.3:free"
     },
 
     "max_steps": 12,
