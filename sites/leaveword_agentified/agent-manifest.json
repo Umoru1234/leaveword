@@ -1,0 +1,80 @@
+{
+  "brand": "Leave Word Assistant",
+  "networks": [
+    {
+      "name": "leave_word",
+      "front_man": "leave_word_assistant",
+      "hocon": "./leave_word.network.json",
+      "description": "For Sam, the executor: list Maya's wishes and carry them out one account at a time, with your confirmation at every step.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Are Maya's wishes unlocked yet?",
+        "What did Maya want done with each of her accounts?",
+        "Start with Fernhill Bank: ask to contact it, then carry out Maya's wish.",
+        "Show me the final report.",
+        "Can you unlock the wishes for me, or change the wish for Lumen Photos?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "leave_word",
+    "front_man": "leave_word_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1c2430"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "leave_word",
+        "front_man": "leave_word_assistant",
+        "aliases": [
+          "leave_word",
+          "leave_word_assistant"
+        ],
+        "url": "leave_word"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_unlocked",
+      "list_wishes",
+      "ask_to_contact",
+      "carry_out_wish",
+      "get_final_report"
+    ]
+  }
+}

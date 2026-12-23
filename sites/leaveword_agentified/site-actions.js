@@ -1,0 +1,95 @@
+// Registers Leave Word's operations with the agent runtime.
+// agent-manifest.json loads this module through "actions.module". Only the names in
+// "actions.agentTools" become model tools, called website_<name>.
+//
+// Every rule is in app.js (LeaveWordPage). This file only wraps those methods: the
+// model cannot unlock the wishes, see a trustee code, or write its own wish.
+import { App, LeaveWordPage } from "./app.js";
+
+const ACCOUNT_ID = {
+  type: "string",
+  enum: LeaveWordPage.accountIds(),
+  description: "accountId from website_list_wishes.",
+};
+
+class SiteActions {
+  /**
+   * Register every site action with the runtime.
+   *
+   * :param actions: The runtime registry facade with a register(definition) method.
+   */
+  static registerActions(actions) {
+    actions.register(SiteActions.checkUnlockedAction());
+    actions.register(SiteActions.listWishesAction());
+    actions.register(SiteActions.askToContactAction());
+    actions.register(SiteActions.carryOutWishAction());
+    actions.register(SiteActions.finalReportAction());
+  }
+
+  static noArgs() {
+    return { type: "object", properties: {}, additionalProperties: false };
+  }
+
+  static checkUnlockedAction() {
+    return {
+      name: "check_unlocked",
+      description: "Read whether Maya's wishes are locked or open, how many trustee codes are accepted, who the visitor is playing as, and how many accounts are done. Never returns codes or wishes. Call it first in each turn: the visitor can also use the page.",
+      effect: "read",
+      inputSchema: SiteActions.noArgs(),
+      execute: () => App.page.status(),
+    };
+  }
+
+  static listWishesAction() {
+    return {
+      name: "list_wishes",
+      description: "List each account with its accountId, Maya's wish for it, and its step (not started, contact allowed, or done). Works only for Sam once the wishes are open; otherwise returns ok false with the reason.",
+      effect: "read",
+      inputSchema: SiteActions.noArgs(),
+      execute: () => App.page.listWishes(),
+    };
+  }
+
+  static askToContactAction() {
+    return {
+      name: "ask_to_contact",
+      description: "Step 1 for one account: ask Sam for permission to contact that account's site. The browser asks Sam; nothing is contacted unless Sam agrees. Call once per account, only when Sam asks to start on it or to carry out wishes. Read website_list_wishes first in the same turn.",
+      effect: "irreversible",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["accountId"],
+        properties: { accountId: ACCOUNT_ID },
+      },
+      execute: (args) => App.page.requestContact(args.accountId),
+    };
+  }
+
+  static carryOutWishAction() {
+    return {
+      name: "carry_out_wish",
+      description: "Step 2 for one account, after website_ask_to_contact succeeded for it: carry out Maya's own wish for that account, exactly as she wrote it. You cannot change the wish. The browser asks Sam to confirm. Call it only when Sam asks to carry out wishes. Read website_list_wishes first in the same turn.",
+      effect: "irreversible",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["accountId"],
+        properties: { accountId: ACCOUNT_ID },
+      },
+      execute: (args) => App.page.carryOut(args.accountId),
+    };
+  }
+
+  static finalReportAction() {
+    return {
+      name: "get_final_report",
+      description: "Read the final report: how many wishes are done, each account's wish and step, and the dated record of what happened. Works only for Sam once the wishes are open.",
+      effect: "read",
+      inputSchema: SiteActions.noArgs(),
+      execute: () => App.page.report(),
+    };
+  }
+}
+
+// The runtime calls the module's registerActions export.
+export const registerActions = SiteActions.registerActions;

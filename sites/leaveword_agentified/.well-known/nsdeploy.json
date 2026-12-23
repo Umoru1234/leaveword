@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "leave_word",
+      "front_man": "leave_word_assistant",
+      "aliases": [
+        "leave_word",
+        "leave_word_assistant"
+      ],
+      "url": "leave_word"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

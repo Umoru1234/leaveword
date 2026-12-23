@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "leave_word"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}
