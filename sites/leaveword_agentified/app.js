@@ -212,7 +212,7 @@ export class LeaveWordPage {
     this.note(`${this.who()} allowed contact with ${check.account}.`);
     this.changed();
     showScreen("carry");
-    return { ok: true, accountId: id, account: check.account, step: STEP_WORDS.allowed };
+    return { ok: true, accountId: id, account: check.account, step: STEP_WORDS.allowed, nextStep: "carry_out_wish" };
   }
 
   // ----- Step 2 for each account: Sam confirms carrying out Maya's own wish. -----
@@ -243,6 +243,8 @@ export class LeaveWordPage {
       wishCarriedOut: check.wish,
       step: STEP_WORDS.done,
       note: "Demo only: the account's own site is not connected yet, so nothing outside this page changed.",
+      accountsLeft: ACCOUNTS.filter((a) => this.state.steps[a.id] !== "done").map((a) => a.name),
+      nextStep: "ask Sam whether to move to the next account",
     };
   }
 

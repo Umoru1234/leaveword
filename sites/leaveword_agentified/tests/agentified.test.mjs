@@ -696,6 +696,170 @@ class LeaveWordTest {
     assert.ok(byName.get(READ_ACTION).description.includes("Tell the visitor the summary sentence as written."));
   }
 
+  // ---------- Confirming by click, with no typing ----------
+
+  static sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+  // Wait until site.js opens a new dialog after the first `count` children of <body>.
+  static async waitForDialog(count) {
+    for (let i = 0; i < 500; i++) {
+      const last = document.body.children.at(-1);
+      if (document.body.children.length > count && last?.open) return last;
+      await LeaveWordTest.sleep(1);
+    }
+    throw new Error("No confirmation dialog opened.");
+  }
+
+  static click(dialog, label) {
+    for (const button of dialog.querySelectorAll("button")) {
+      if (button.textContent === label) {
+        button.dispatch("click");
+        return;
+      }
+    }
+    throw new Error(`The dialog has no "${label}" button.`);
+  }
+
+  // Stand in for Sam: answer each dialog as it opens, by its title. Returns a stop function.
+  static answerEachDialog(choose) {
+    let running = true;
+    const titles = [];
+    (async () => {
+      while (running) {
+        const last = document.body.children.at(-1);
+        if (last?.open && last.children?.[0]) {
+          const title = last.children[0].textContent;
+          titles.push(title);
+          LeaveWordTest.click(last, choose(title));
+        }
+        await LeaveWordTest.sleep(1);
+      }
+    })();
+    return { titles, stop: () => { running = false; } };
+  }
+
+  static async testActionWaitsForTheClick() {
+    const loaded = await LeaveWordTest.load();
+    const registry = await LeaveWordTest.registry();
+    const ctx = LeaveWordTest.context(loaded, registry, new ScriptedModel([]), AssistantMount.review);
+    document.provide("#ns-input", [new StubElement("textarea")]);
+    LeaveWordTest.arrangeUnlocked();
+    for (const [action, label, step] of [
+      [CONTACT_ACTION, AssistantMount.DIALOGS[CONTACT_ACTION].confirm, "allowed"],
+      [CARRY_ACTION, AssistantMount.DIALOGS[CARRY_ACTION].confirm, "done"],
+    ]) {
+      const before = LeaveWordTest.saved();
+      const count = document.body.children.length;
+      let settled = false;
+      const call = dispatchToolCall(ctx, await LeaveWordTest.tool(loaded, ctx, action), { accountId: "mail" }, null, []).then((receipt) => {
+        settled = true;
+        return receipt;
+      });
+      const dialog = await LeaveWordTest.waitForDialog(count);
+      // The box is open and nothing has happened: the action is waiting for Sam.
+      await LeaveWordTest.sleep(50);
+      assert.equal(settled, false, `${action} finished before Sam clicked.`);
+      assert.equal(LeaveWordTest.saved(), before, `${action} changed something before Sam clicked.`);
+      LeaveWordTest.click(dialog, label);
+      const receipt = await call;
+      assert.equal(receipt.status, "succeeded");
+      assert.equal(receipt.result.ok, true);
+      assert.equal(App.page.state.steps.mail, step);
+    }
+  }
+
+  static async testFlowCarriesOnByItself() {
+    const loaded = await LeaveWordTest.load();
+    const registry = await LeaveWordTest.registry();
+    document.provide("#ns-input", [new StubElement("textarea")]);
+    LeaveWordTest.arrangeUnlocked();
+    // One message from Sam. The assistant reads, asks to contact, then carries out the
+    // wish on its own once Sam clicks, and ends by asking about the next account.
+    const model = new ScriptedModel([
+      { tool: "website_list_wishes", arguments: {} },
+      { tool: `website_${CONTACT_ACTION}`, arguments: { accountId: "bank" } },
+      { tool: `website_${CARRY_ACTION}`, arguments: { accountId: "bank" } },
+      { text: "Done for Fernhill Bank. Shall I move on to Postwell Mail?" },
+    ]);
+    const ctx = LeaveWordTest.context(loaded, registry, model, AssistantMount.review);
+    const sam = LeaveWordTest.answerEachDialog((title) => title === AssistantMount.DIALOGS[CONTACT_ACTION].title
+      ? AssistantMount.DIALOGS[CONTACT_ACTION].confirm
+      : AssistantMount.DIALOGS[CARRY_ACTION].confirm);
+    let result;
+    try {
+      result = await runAgent(ctx, ctx.frontMan, "Start with Fernhill Bank.", null, []);
+    } finally {
+      sam.stop();
+    }
+    assert.deepEqual(sam.titles, [AssistantMount.DIALOGS[CONTACT_ACTION].title, AssistantMount.DIALOGS[CARRY_ACTION].title]);
+    const contact = model.toolResults(2).at(-1);
+    assert.equal(contact.status, "succeeded");
+    assert.equal(contact.result.nextStep, "carry_out_wish");
+    const carried = model.toolResults(3).at(-1);
+    assert.equal(carried.status, "succeeded");
+    assert.deepEqual(carried.result.accountsLeft, ["Postwell Mail", "Lumen Photos"]);
+    assert.equal(App.page.state.steps.bank, "done");
+    assert.equal(model.calls.length, 4, "The whole step ran inside Sam's one message.");
+    assert.match(result.text, /move on/);
+  }
+
+  static async testDeclineStopsAndChangesNothing() {
+    const loaded = await LeaveWordTest.load();
+    const registry = await LeaveWordTest.registry();
+    document.provide("#ns-input", [new StubElement("textarea")]);
+    for (const [arrange, action, label] of [
+      [() => LeaveWordTest.arrangeUnlocked(), CONTACT_ACTION, AssistantMount.DIALOGS[CONTACT_ACTION].decline],
+      [() => LeaveWordTest.arrangeCarryOut(), CARRY_ACTION, AssistantMount.DIALOGS[CARRY_ACTION].decline],
+    ]) {
+      arrange();
+      const before = LeaveWordTest.saved();
+      const model = new ScriptedModel([
+        { tool: `website_${action}`, arguments: { accountId: "bank" } },
+        { text: "Nothing changed for Fernhill Bank. I'll wait for you." },
+      ]);
+      const ctx = LeaveWordTest.context(loaded, registry, model, AssistantMount.review);
+      const sam = LeaveWordTest.answerEachDialog(() => label);
+      try {
+        await runAgent(ctx, ctx.frontMan, "Carry on with Fernhill Bank.", null, []);
+      } finally {
+        sam.stop();
+      }
+      assert.equal(model.toolResults(1)[0].status, "cancelled");
+      assert.equal(LeaveWordTest.saved(), before);
+    }
+    const instructions = (await LeaveWordTest.load()).network.getAgentSpec("leave_word_assistant").instructions;
+    assert.ok(instructions.includes('If a step comes back "cancelled", stop: say nothing changed for that account, call no more step tools, and wait for Sam.'));
+    assert.ok(instructions.includes("never ask Sam in chat to confirm, or to type that a step is confirmed."));
+    assert.ok(instructions.includes("If it succeeds, call website_carry_out_wish for the same account at once."));
+  }
+
+  static async testDialogSitsBesideTheChat() {
+    const chat = document.getElementById("agent-app");
+    let scrolled = 0;
+    chat.scrollIntoView = () => { scrolled++; };
+    chat.getBoundingClientRect = () => ({ top: -300, bottom: 400, left: 200, right: 1000 });
+    try {
+      // A wide screen: over the chat's right-hand side, at the top of the window.
+      let dialog = document.createElement("dialog");
+      dialog.className = "assistant-review";
+      dialog.offsetHeight = 300;
+      AssistantMount.placeNearChat(dialog, { innerWidth: 1200, innerHeight: 800 });
+      assert.equal(scrolled, 1);
+      assert.match(dialog.className, /assistant-review-docked/);
+      assert.deepEqual({ ...dialog.style }, { width: "420px", left: "564px", top: "16px" });
+      // A phone: as wide as the screen allows, and never off the bottom.
+      chat.getBoundingClientRect = () => ({ top: 700, bottom: 1400, left: 0, right: 360 });
+      dialog = document.createElement("dialog");
+      dialog.className = "assistant-review";
+      dialog.offsetHeight = 500;
+      AssistantMount.placeNearChat(dialog, { innerWidth: 360, innerHeight: 640 });
+      assert.deepEqual({ ...dialog.style }, { width: "328px", left: "16px", top: "124px" });
+    } finally {
+      delete chat.scrollIntoView;
+      delete chat.getBoundingClientRect;
+    }
+  }
+
   static async testNeedsKey() {
     const engine = (fields) => ({ mockLLM: false, publisherFundedLLM: false, byokKey: "", ...fields });
     assert.equal(AssistantMount.needsKey(engine({})), true);
@@ -730,4 +894,8 @@ test("check_unlocked says plainly where things stand, at every stage", LeaveWord
 test("account names reach the model exactly as the site has them", LeaveWordTest.testExactAccountNames);
 test("refusals and the status name no accounts", LeaveWordTest.testRefusalsNameNoAccounts);
 test("the rules say: list_wishes before any name, get_final_report for any summary", LeaveWordTest.testRulesForNamesAndReports);
+test("each step waits for Sam's click before it does anything", LeaveWordTest.testActionWaitsForTheClick);
+test("after Allow, the assistant carries out the wish by itself, then asks about the next account", LeaveWordTest.testFlowCarriesOnByItself);
+test("Not now or Don't contact stops the step and changes nothing", LeaveWordTest.testDeclineStopsAndChangesNothing);
+test("the confirm box sits beside the chat, inside the window", LeaveWordTest.testDialogSitsBesideTheChat);
 test("the chat asks for a key only when it needs one", LeaveWordTest.testNeedsKey);

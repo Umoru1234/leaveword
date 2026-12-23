@@ -173,6 +173,8 @@ body > dialog button { margin-right: 8px; }
 .assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .assistant-review button { padding: .6rem 1.2rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font: inherit; }
 .assistant-review .assistant-decline { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+/* site.js places the dialog over the chat's side of the screen (placeNearChat). */
+.assistant-review.assistant-review-docked { position: fixed; margin: 0; right: auto; bottom: auto; max-width: none; max-height: calc(100vh - 32px); box-shadow: 0 12px 40px rgba(28, 36, 48, .18); }
 
 @media (max-width: 760px) {
   .assistant { padding: 2.5rem 1.25rem 3rem; }

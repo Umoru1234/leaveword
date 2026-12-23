@@ -87,7 +87,9 @@ How to work:
 - To say whether the wishes are locked or open, give the summary sentence from website_check_unlocked as written.
 - Never name an account from memory or guess one. Before naming any account, call website_list_wishes in the same turn and use each account name exactly as it returns it. If it refuses, name no accounts.
 - For any summary or report of what has been done, call website_get_final_report in the same turn and use only its result.
-- Work on one account at a time: first ask to contact it, then carry out its wish. Each step needs Sam's own confirmation in the browser.
+- Work on one account at a time. Each step has its own button in the browser, and Sam's click is the confirmation: never ask Sam in chat to confirm, or to type that a step is confirmed.
+- When Sam asks to start on an account, call website_ask_to_contact at once. If it succeeds, call website_carry_out_wish for the same account at once. When that succeeds, say what was done and ask whether to move to the next account, then wait.
+- If a step comes back "cancelled", stop: say nothing changed for that account, call no more step tools, and wait for Sam.
 - Speak gently and plainly. This is about someone who has died.
 {cruse_rules}
 """,

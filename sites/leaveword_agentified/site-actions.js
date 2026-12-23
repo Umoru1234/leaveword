@@ -53,7 +53,7 @@ class SiteActions {
   static askToContactAction() {
     return {
       name: "ask_to_contact",
-      description: "Step 1 for one account: ask Sam for permission to contact that account's site. The browser asks Sam; nothing is contacted unless Sam agrees. Call once per account, only when Sam asks to start on it or to carry out wishes. Read website_list_wishes first in the same turn.",
+      description: "Step 1 for one account: ask Sam for permission to contact that account's site. When Sam asks to start on an account or to carry out wishes, call it straight away; the browser asks Sam with a button, so do not ask in chat. If it succeeds, call website_carry_out_wish for the same account next. Read website_list_wishes first in the same turn.",
       effect: "irreversible",
       inputSchema: {
         type: "object",
@@ -68,7 +68,7 @@ class SiteActions {
   static carryOutWishAction() {
     return {
       name: "carry_out_wish",
-      description: "Step 2 for one account, after website_ask_to_contact succeeded for it: carry out Maya's own wish for that account, exactly as she wrote it. You cannot change the wish. The browser asks Sam to confirm. Call it only when Sam asks to carry out wishes. Read website_list_wishes first in the same turn.",
+      description: "Step 2 for one account: carry out Maya's own wish for it, exactly as she wrote it. You cannot change the wish. Call it right after website_ask_to_contact succeeds for that account, without waiting for Sam to type anything; the browser asks Sam with a button. When it succeeds, tell Sam the account and wish from the result, then ask whether to move to the next account. Read website_list_wishes first in the same turn.",
       effect: "irreversible",
       inputSchema: {
         type: "object",

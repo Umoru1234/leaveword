@@ -302,6 +302,35 @@ export class AssistantMount {
     dialog.append(exact, confirmButton, declineButton);
     document.body.append(dialog);
     dialog.showModal();
+    AssistantMount.placeNearChat(dialog);
+  }
+
+  /**
+   * Put the open dialog over the chat's side of the screen, so Sam sees it and the chat
+   * together without scrolling. First bring the chat into view. The dialog stays modal
+   * and is always kept inside the window. Does nothing where there is no layout, as in
+   * the Node tests, so the dialog then stays where the browser puts it: the middle.
+   *
+   * :param dialog: The dialog, already open.
+   * :param view: The window, for its size.
+   */
+  static placeNearChat(dialog, view = globalThis.window) {
+    const chat = document.getElementById("agent-app");
+    if (!view || typeof chat?.getBoundingClientRect !== "function") {
+      return;
+    }
+    chat.scrollIntoView?.({block: "nearest"});
+    const area = chat.getBoundingClientRect();
+    const gap = 16;
+    const width = Math.min(420, view.innerWidth - 2 * gap);
+    const height = dialog.offsetHeight || 360;
+    // Over the right-hand part of the chat, inside the window.
+    const left = Math.max(gap, Math.min(area.right - width - gap, view.innerWidth - width - gap));
+    const top = Math.max(gap, Math.min(Math.max(area.top, 0) + gap, view.innerHeight - height - gap));
+    dialog.className += " assistant-review-docked";
+    dialog.style.width = `${width}px`;
+    dialog.style.left = `${left}px`;
+    dialog.style.top = `${top}px`;
   }
 
   /**
