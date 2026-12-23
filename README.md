@@ -34,9 +34,9 @@ publish it as a Worker.
     wrangler pages deploy <leaveword>/dist/live/claimdesk --project-name claimdesk --branch main
 
 `tools/build-live.mjs` swaps each local address for its live one (the table is in
-`tools/live-addresses.mjs`; `--host netlify` builds for the older Netlify addresses),
+`tools/live-addresses.mjs`),
 builds each network again with the starter's build tool and adds the skill's `_headers`
-file, which Cloudflare Pages reads as Netlify does. `dist/` is not saved in git.
+file in the format Cloudflare Pages reads. `dist/` is not saved in git.
 
 Notes for Cloudflare Pages:
 - Cloudflare shortens addresses that end in `.html` with a redirect, such as
@@ -48,7 +48,8 @@ Notes for Cloudflare Pages:
 - On Leave Word, "Start over" shows once the assistant has started, and the home screen's
   button says "Open Setup": the conformance check takes a visible button saying start,
   begin, try or go for the page's start button while the chat is still being drawn.
-- The pages also leave room at the bottom; that came from Netlify's badge and does no harm.
+- The pages leave a little room at the bottom of the page. It is left over from an earlier
+  host's badge and does no harm.
 
 Check a live site (from `starter/`): `node conformance/check_site.mjs https://leaveword.pages.dev/`
 

@@ -1,4 +1,4 @@
-// Checks the live copies for Netlify: every local address is swapped, the five sites
+// Checks the live copies for Cloudflare Pages: every local address is swapped, the five sites
 // agree on each other's live addresses, each _headers names its real files, and no key
 // is in them. Run from the leaveword folder: node --test "tools/tests/*.test.mjs"
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { ADDRESSES, SITES, sitesFor } from "../live-addresses.mjs";
+import { ADDRESSES, SITES } from "../live-addresses.mjs";
 import { buildLive, headersFor, toLive } from "../build-live.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -31,19 +31,15 @@ function files(dir) {
   return out;
 }
 
-test("the live addresses are Cloudflare Pages by default, one per site", () => {
+test("the live addresses are Cloudflare Pages, one per site", () => {
   assert.equal(SITES.length, 5);
-  for (const s of SITES) {
-    assert.equal(s.host, "cloudflare");
-    assert.match(s.live, /^https:\/\/[a-z0-9-]+\.pages\.dev$/);
-  }
+  for (const s of SITES) assert.match(s.live, /^https:\/\/[a-z0-9-]+\.pages\.dev$/);
   assert.equal(new Set(SITES.map((s) => s.live)).size, 5);
   assert.deepEqual(SITES.map((s) => s.project), ["leaveword", "fernhill-bank", "postwell-mail", "lumen-photos", "claimdesk"]);
   assert.equal(SITES.find((s) => s.dir === "claimdesk").live, "https://claimdesk-a0c.pages.dev");
-  // The Netlify addresses are still there for a switch back.
-  for (const s of sitesFor("netlify")) assert.match(s.live, /^https:\/\/[a-z0-9-]+\.netlify\.app$/);
-  assert.throws(() => sitesFor("elsewhere"), /Unknown host/);
   assert.equal(ADDRESSES.length, 5);
+  // The deleted Netlify sites are gone from the table.
+  assert.doesNotMatch(JSON.stringify(ADDRESSES), /netlify/i);
 });
 
 test("no local address is left in any live file, except README serve commands", () => {
@@ -52,6 +48,7 @@ test("no local address is left in any live file, except README serve commands", 
       if (!/\.(js|mjs|json|hocon|html|css)$/.test(file)) continue;
       const text = readFileSync(file, "utf8");
       assert.doesNotMatch(text, /127\.0\.0\.1|localhost|\[::1\]|:809[1-5]\b/, `${path.relative(LIVE, file)} still has a local address.`);
+      assert.doesNotMatch(text, /netlify\.app/, `${path.relative(LIVE, file)} points at a deleted Netlify site.`);
     }
   }
 });
@@ -120,7 +117,6 @@ test("toLive swaps addresses with and without their scheme", () => {
   assert.equal(toLive("http://localhost:8093/postwell_mail"), "https://postwell-mail.pages.dev/postwell_mail");
   assert.equal(toLive('host: "[::1]:8095"'), 'host: "claimdesk-a0c.pages.dev"');
   assert.equal(toLive("http://127.0.0.1:8091"), "https://leaveword.pages.dev");
-  assert.equal(toLive("http://127.0.0.1:8091", sitesFor("netlify")), "https://leaveword-demo.netlify.app");
 });
 
 test("every page labels its chat for the check, preloads its runtime, and leaves room at the bottom", () => {
