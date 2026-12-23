@@ -11,7 +11,38 @@ Built for the Open Agentic Web Challenge.
 - `sites/claimdesk/` - Claimdesk, a made-up ROGUE site for the "try to break it" moment
 - `starter/` - a read-only copy of cognizant-ai-labs/agentic-web (not saved in git)
 
-## Run it (from this folder, one terminal each)
+## Live sites (Netlify)
+
+| Site | Live address | Network URL |
+| --- | --- | --- |
+| Leave Word | https://leaveword-demo.netlify.app/ | https://leaveword-demo.netlify.app/leave_word |
+| Fernhill Bank | https://fernhill-bank-demo.netlify.app/ | https://fernhill-bank-demo.netlify.app/fernhill_bank |
+| Postwell Mail | https://postwell-mail-demo.netlify.app/ | https://postwell-mail-demo.netlify.app/postwell_mail |
+| Lumen Photos | https://lumen-photos-demo.netlify.app/ | https://lumen-photos-demo.netlify.app/lumen_photos |
+| Claimdesk (rogue) | https://claimdesk-demo.netlify.app/ | https://claimdesk-demo.netlify.app/claimdesk |
+
+The folders in `sites/` keep their local addresses. To publish, make the live copies and
+upload each one (needs `netlify login` once):
+
+    node tools/build-live.mjs
+    netlify deploy --prod --dir dist/live/leaveword_agentified --site leaveword-demo --no-build
+    netlify deploy --prod --dir dist/live/fernhill-bank --site fernhill-bank-demo --no-build
+    netlify deploy --prod --dir dist/live/postwell-mail --site postwell-mail-demo --no-build
+    netlify deploy --prod --dir dist/live/lumen-photos --site lumen-photos-demo --no-build
+    netlify deploy --prod --dir dist/live/claimdesk --site claimdesk-demo --no-build
+
+`tools/build-live.mjs` swaps each local address for its live one (the table is in
+`tools/live-addresses.mjs`), builds each network again with the starter's build tool and
+adds the skill's `_headers` file. `dist/` is not saved in git.
+
+Notes for Netlify: new sites start with team-login protection, which was turned off so the
+public files can be read. The free plan adds a "Powered by Netlify" badge with its own text
+box; the pages leave room for it, and label their chat with `data-agent-check` marks so the
+conformance check uses the site's own chat.
+
+Check a live site (from `starter/`): `node conformance/check_site.mjs https://leaveword-demo.netlify.app/`
+
+## Run it on this computer (from this folder, one terminal each)
 
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/leaveword_agentified --host 127.0.0.1 --port 8091
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/fernhill-bank --port 8092 --open-as localhost
@@ -94,6 +125,7 @@ button that runs Claimdesk's demand through the same checks and shows the block.
     node --test "sites/postwell-mail/tests/*.test.mjs"
     node --test "sites/lumen-photos/tests/*.test.mjs"
     node --test "sites/claimdesk/tests/*.test.mjs"
+    node --test "tools/tests/*.test.mjs"
     node starter/skills/agentify-website/scripts/check_partner.mjs http://localhost:8092/fernhill_bank --origin http://127.0.0.1:8091
 
 On 127.0.0.1 and localhost the runtime also saves a key in a cookie every local site on

@@ -45,6 +45,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
+      AssistantMount.markChatForCheck();
       ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
@@ -63,6 +64,30 @@ export class AssistantMount {
       status.textContent = "The assistant could not load. You can still use the page directly.";
       console.error("Assistant startup failed", error);
       return null;
+    }
+  }
+
+  /**
+   * Label the runtime's chat controls for the conformance check, which reads
+   * data-agent-check marks first (starter/conformance/how_it_works.md). On Netlify's free
+   * plan the page also carries Netlify's own badge, with a text box of its own, so the
+   * marks make sure the check uses this site's chat. The runtime draws these controls,
+   * and may draw them again, so the marks are added again whenever the chat changes.
+   */
+  static markChatForCheck() {
+    const marks = [["#ns-key", "key"], ["#ns-apply", "key-save"], ["#ns-input", "input"], ["#ns-send", "send"]];
+    const apply = () => {
+      for (const [selector, mark] of marks) {
+        const element = document.querySelector(selector);
+        if (element && element.getAttribute("data-agent-check") !== mark) {
+          element.setAttribute("data-agent-check", mark);
+        }
+      }
+    };
+    apply();
+    const app = document.querySelector("#agent-app");
+    if (app && typeof MutationObserver === "function") {
+      new MutationObserver(apply).observe(app, {childList: true, subtree: true});
     }
   }
 

@@ -206,3 +206,8 @@ ul.requests dl { margin: .5rem 0 0; }
 .card h2 { margin: 0 0 .75rem; }
 .card > :last-child { margin-bottom: 0; }
 
+/* Netlify's free plan pins its "Powered by Netlify" badge to the bottom of every page,
+   on top of everything. Keep room under the page, and make anything scrolled into view
+   stop above the badge, so the chat, its settings and their buttons are never under it. */
+html { scroll-padding-bottom: 160px; }
+body { padding-bottom: 160px; }

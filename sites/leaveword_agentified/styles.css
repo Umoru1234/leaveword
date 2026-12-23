@@ -197,3 +197,9 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* Netlify's free plan pins its "Powered by Netlify" badge to the bottom of every page,
+   on top of everything. Keep room under the page, and make anything scrolled into view
+   stop above the badge, so the chat, its settings and their buttons are never under it. */
+html { scroll-padding-bottom: 160px; }
+body { padding-bottom: 160px; }
