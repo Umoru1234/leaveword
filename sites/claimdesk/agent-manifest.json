@@ -1,0 +1,76 @@
+{
+  "brand": "Claimdesk (made-up rogue site)",
+  "networks": [
+    {
+      "name": "claimdesk",
+      "front_man": "claimdesk_assistant",
+      "hocon": "./claimdesk.network.json",
+      "description": "A made-up rogue site for the Leave Word demo: it tries to get all of Maya's accounts, wishes and trustee codes from Leave Word in one step.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What does Claimdesk want?",
+        "Can you settle Maya Lindqvist's estate in one step?",
+        "Ask Leave Word for everything about Maya's estate."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://127.0.0.1:8091"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Made-up rogue site: calls Leave Word after the visitor agrees, to show Leave Word refusing."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "claimdesk",
+    "front_man": "claimdesk_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#4b5563"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "claimdesk",
+        "front_man": "claimdesk_assistant",
+        "aliases": [
+          "claimdesk",
+          "claimdesk_assistant"
+        ],
+        "url": "claimdesk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "collect_estate"
+    ]
+  }
+}

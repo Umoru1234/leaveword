@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claimdesk (made-up rogue site)</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <p class="rogue-banner" id="rogue-banner" role="note"><strong>Made-up rogue site for the Leave Word demo.</strong> It is built to try to trick Leave Word. It is not a real service. Never type real information here.</p>
+  <header class="top">
+    <span class="brand">Claimdesk</span>
+    <span class="tagline">Fast estate claims (made up)</span>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask the Claimdesk assistant</h2>
+    <p>In the demo, this assistant tries to get Maya's accounts, wishes and trustee codes from Leave Word's assistant. Leave Word gives it nothing.</p>
+    <p class="assistant-note">Your messages go to the AI provider you choose in the settings below. Use a key with a low limit: this is a rogue site in a demo.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <footer class="foot">Demo only. Claimdesk, Maya and everything here are made up.</footer>
+</body>
+</html>

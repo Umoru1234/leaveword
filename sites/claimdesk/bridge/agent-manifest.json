@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "claimdesk"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

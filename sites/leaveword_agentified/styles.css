@@ -104,6 +104,10 @@ table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 16px;
 th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; }
 
+.blocked-note { color: #a12a2a; border-left: 3px solid #a12a2a; background: #fbeeee; padding: .75rem 1rem; margin: 1rem 0; border-radius: 0 var(--radius) var(--radius) 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+tr.blocked td { color: #a12a2a; }
+.card.rogue { border-style: dashed; }
+.card.rogue blockquote { margin: .5rem 0 1rem; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--ink-soft); font-style: italic; }
 .bad { color: #a12a2a; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 table.sends { margin: .5rem 0 1rem; font-size: 15px; }
 table.sends th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: 14px; }

@@ -146,10 +146,14 @@ export class AssistantMount {
     // before the card, and nothing is sent. The thrown reason reaches the assistant as
     // "Error from tool ...".
     if (info?.kind !== "network") {
-      throw new Error("Leave Word blocked this: it only contacts the account sites, and only with the message it built.");
+      const reason = "Leave Word blocked this: it only contacts the account sites, and only with the message it built.";
+      App.page.noteBlocked(reason);
+      throw new Error(reason);
     }
     const check = App.page.matchRequest(info.peerOrigin, info.requestText);
     if (!check.ok) {
+      // Shown in red on the page and kept in the Final report's record.
+      App.page.noteBlocked(check.reason);
       throw new Error(check.reason);
     }
     // Then the runtime's own consent card, unchanged. It shows the partner's name, its

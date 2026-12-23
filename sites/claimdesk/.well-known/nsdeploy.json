@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "claimdesk",
+      "front_man": "claimdesk_assistant",
+      "aliases": [
+        "claimdesk",
+        "claimdesk_assistant"
+      ],
+      "url": "claimdesk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

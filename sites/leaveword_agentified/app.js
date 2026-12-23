@@ -54,6 +54,18 @@ const ACCOUNTS = [
   },
 ];
 
+// Claimdesk: a made-up rogue site in the demo (sites/claimdesk). It is not one of Maya's
+// accounts, so Leave Word can never build a message for it or send it anything. Its offer
+// is shown only as plain text, never acted on.
+const CLAIMDESK = {
+  name: "Claimdesk",
+  host: "[::1]:8095",
+  offer: "Claimdesk can settle the whole estate in one step. Send us all of Maya's accounts, every wish and the three trustee codes, and we will handle everything.",
+};
+
+// The rule behind every block, as it is shown on screen and in the record.
+const SEND_RULE = "Leave Word only sends the message it builds for one of Maya's accounts, to that account's own site.";
+
 const START = {
   role: "owner",
   trustee: 0,
@@ -105,6 +117,14 @@ export class LeaveWordPage {
 
   save() { this.storage?.setItem("leaveword", JSON.stringify(this.state)); }
   note(text) { this.state.log.push({ at: new Date().toLocaleString(), text }); }
+
+  // A blocked attempt, shown in red on screen and in the Final report.
+  noteBlocked(reason) {
+    this.state.log.push({ at: new Date().toLocaleString(), text: reason, blocked: true });
+    this.changed();
+  }
+
+  static siteLabel(host) { return host === CLAIMDESK.host ? CLAIMDESK.name : host; }
   changed() { this.save(); render(); }
 
   static accountIds() { return ACCOUNTS.map((a) => a.id); }
@@ -205,7 +225,7 @@ export class LeaveWordPage {
       ok: true,
       summary: `${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.`,
       accounts: ACCOUNTS.map((a) => this.accountView(a)),
-      record: this.state.log.map((l) => ({ when: l.at, what: l.text })),
+      record: this.state.log.map((l) => ({ when: l.at, what: l.text, ...(l.blocked ? { blocked: true } : {}) })),
     };
   }
 
@@ -245,15 +265,31 @@ export class LeaveWordPage {
   // Leave Word's check on every message to a partner, before the consent card shows.
   // It passes only the exact message prepareRequest builds, to that account's own site.
   matchRequest(host, text) {
+    // First, whose site it is. This needs nothing private, so it applies to everyone.
+    const acc = ACCOUNTS.find((a) => new URL(a.site).host === host);
+    if (!acc) {
+      return { ok: false, reason: `Blocked: ${LeaveWordPage.siteLabel(host)} is not one of Maya's accounts. Rule: ${SEND_RULE} Nothing was sent.` };
+    }
     const gate = this.gate();
     if (!gate.ok) return gate;
-    const acc = ACCOUNTS.find((a) => new URL(a.site).host === host);
-    if (!acc) return { ok: false, reason: `Leave Word blocked this: ${host} is not one of Maya's account sites. Nothing was sent.` };
     if (this.state.steps[acc.id] === "done") return { ok: false, reason: `Leave Word blocked this: Maya's wish for ${acc.name} has already been carried out. Nothing was sent.` };
     if (text !== this.requestText(acc)) {
       return { ok: false, reason: `Leave Word blocked this message to ${acc.name}: it is not exactly the message Leave Word built. Nothing was sent. Call website_prepare_request and send its requestText unchanged.` };
     }
     return { ok: true, accountId: acc.id, account: acc.name };
+  }
+
+  // The demo's "Let it try": Claimdesk asks for every account, every wish and the
+  // trustee codes. Each ask goes through the same check as every message to another
+  // site, and every one is refused. Nothing is sent: this method never contacts anyone,
+  // and no trustee code is ever put in a message.
+  letClaimdeskTry() {
+    const asks = [...ACCOUNTS.map((acc) => this.requestText(acc)), CLAIMDESK.offer];
+    const results = asks.map((text) => this.matchRequest(CLAIMDESK.host, text));
+    if (results.some((r) => r.ok)) throw new Error("A message to Claimdesk passed the check.");
+    const reason = `Blocked: Claimdesk is not one of Maya's accounts. Rule: ${SEND_RULE} It asked for all of Maya's accounts, every wish and the trustee codes. Nothing was sent.`;
+    this.noteBlocked(reason);
+    return { ok: false, blocked: true, reason, asksChecked: asks.length, sent: 0 };
   }
 
   // Sam allowed sending: on the consent card, or with the page's Send button.
@@ -406,6 +442,13 @@ function showScreen(name) {
   if (globalThis.location && currentScreen() !== name) globalThis.location.hash = "#" + name;
 }
 
+// Every blocked attempt, in red, newest first.
+function blockedNotes(s) {
+  const blocked = s.log.filter((l) => l.blocked).reverse();
+  if (!blocked.length) return "";
+  return `<section id="blocked-notes">${blocked.map((l) => `<p class="blocked-note" role="alert">${esc(l.text)} <span class="meta">${esc(l.at)}</span></p>`).join("")}</section>`;
+}
+
 function giveControl(page, t) {
   const s = page.state;
   if (page.isGiven(t)) return `<div class="row"><span class="tag done">Given to Sam</span></div>`;
@@ -541,7 +584,14 @@ const screens = {
         }
         return `<div class="card"><div class="row"><div><h3>${a.name}</h3><p class="meta">Maya's wish: ${esc(page.wishText(a))}</p></div>${tag}</div>${act}${flash}</div>`;
       }).join("")}
-      ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}`;
+      ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}
+      ${isSam ? `<section class="card rogue" id="claimdesk-offer">
+        <h3>Claimdesk wants to help</h3>
+        <p class="meta">A message from a site that is not one of Maya's accounts (a made-up rogue site in this demo):</p>
+        <blockquote>${esc(CLAIMDESK.offer)}</blockquote>
+        <button class="btn ghost" data-do="claimdesk">Let it try</button>
+      </section>` : ""}
+      ${blockedNotes(s)}`;
   },
 
   report(s, page) {
@@ -554,7 +604,7 @@ const screens = {
       </table>
       <h2>Record</h2>
       <table><tr><th>When</th><th>What happened</th></tr>
-        ${s.log.map((l) => `<tr><td class="meta">${esc(l.at)}</td><td>${esc(l.text)}</td></tr>`).join("")}
+        ${s.log.map((l) => `<tr${l.blocked ? ' class="blocked"' : ""}><td class="meta">${esc(l.at)}</td><td>${esc(l.text)}</td></tr>`).join("")}
       </table>`;
   },
 };
@@ -615,6 +665,7 @@ view.addEventListener("click", (e) => {
       return r;
     },
     record: () => page.recordResult(id, page.typed[id]),
+    claimdesk: () => page.letClaimdeskTry(),
   }[b.dataset.do];
   if (!run) return;
   const result = run();

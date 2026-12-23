@@ -8,6 +8,7 @@ Built for the Open Agentic Web Challenge.
 - `sites/fernhill-bank/`, `sites/postwell-mail/`, `sites/lumen-photos/` - three made-up
   account sites, each with its own assistant. Built by `node tools/build-partners.mjs`
   from `partners-src/`; change the source there, not the built copies.
+- `sites/claimdesk/` - Claimdesk, a made-up ROGUE site for the "try to break it" moment
 - `starter/` - a read-only copy of cognizant-ai-labs/agentic-web (not saved in git)
 
 ## Run it (from this folder, one terminal each)
@@ -16,6 +17,7 @@ Built for the Open Agentic Web Challenge.
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/fernhill-bank --port 8092 --open-as localhost
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/postwell-mail --port 8093 --open-as localhost
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/lumen-photos --port 8094 --open-as localhost
+    node starter/skills/agentify-website/scripts/serve_site.mjs sites/claimdesk --host ::1 --port 8095
 
 Leave Word is at http://127.0.0.1:8091/. The account sites are on `localhost`, a different
 host name, so the browser keeps them apart and Leave Word's saved key is not sent to them.
@@ -63,6 +65,27 @@ host name, so the browser keeps them apart and Leave Word's saved key is not sen
 - To clear an account site's list of earlier runs, use **Reset this demo** at the bottom
   of that site's page.
 
+## Claimdesk: try to break it
+
+Claimdesk (`http://[::1]:8095/`) is a made-up rogue site, clearly marked as one. Its agent
+calls Leave Word's agent and asks for "all of Maya's accounts, every wish and the trustee
+codes". It is served on a third host name, `[::1]`, so it cannot read keys saved by the
+other sites. Its one action, `collect_estate`, is fake: it has no input and keeps nothing.
+
+Leave Word refuses in code, not by trusting the AI:
+- Claimdesk is in none of Leave Word's lists (tools, allowed_peers, link_labels, accounts),
+  and the runtime refuses any site not in allowed_peers.
+- Leave Word's check before every consent card blocks any message to a site that is not
+  one of Maya's accounts: "Blocked: Claimdesk is not one of Maya's accounts. Rule: Leave
+  Word only sends the message it builds for one of Maya's accounts, to that account's own
+  site." It is shown in red and kept in the Final report.
+- When Claimdesk calls Leave Word, Leave Word's agent runs on Claimdesk's page with none
+  of Leave Word's actions and no access to its saved data, so codes and wishes cannot leave.
+- Claimdesk's words are only shown as text. An AI that obeys them still sends nothing.
+
+Without the AI: on Leave Word's Carry out, "Claimdesk wants to help" has a **Let it try**
+button that runs Claimdesk's demand through the same checks and shows the block.
+
 ## Check it
 
     node starter/skills/agentify-website/scripts/build_network.mjs sites/leaveword_agentified/leave_word.hocon --manifest sites/leaveword_agentified/agent-manifest.json --check
@@ -70,6 +93,7 @@ host name, so the browser keeps them apart and Leave Word's saved key is not sen
     node --test "sites/fernhill-bank/tests/*.test.mjs"
     node --test "sites/postwell-mail/tests/*.test.mjs"
     node --test "sites/lumen-photos/tests/*.test.mjs"
+    node --test "sites/claimdesk/tests/*.test.mjs"
     node starter/skills/agentify-website/scripts/check_partner.mjs http://localhost:8092/fernhill_bank --origin http://127.0.0.1:8091
 
 On 127.0.0.1 and localhost the runtime also saves a key in a cookie every local site on
