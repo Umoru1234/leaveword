@@ -3,44 +3,66 @@
 Decide what happens to each of your online accounts after you die.
 Built for the Open Agentic Web Challenge.
 
-- `sites/leaveword/` - the plain site, no AI (HTML, CSS, JavaScript)
-- `sites/leaveword_agentified/` - the same site with the AI assistant, made with the
-  starter's agentify-website skill
-- `starter/` - a read-only copy of cognizant-ai-labs/agentic-web, for reference (not saved in git)
+- `sites/leaveword/` - the plain site, no AI
+- `sites/leaveword_agentified/` - Leave Word with its assistant (agentify-website skill)
+- `sites/fernhill-bank/`, `sites/postwell-mail/`, `sites/lumen-photos/` - three made-up
+  account sites, each with its own assistant. Built by `node tools/build-partners.mjs`
+  from `partners-src/`; change the source there, not the built copies.
+- `starter/` - a read-only copy of cognizant-ai-labs/agentic-web (not saved in git)
 
-## Run it (from this folder)
+## Run it (from this folder, one terminal each)
 
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/leaveword_agentified --host 127.0.0.1 --port 8091
+    node starter/skills/agentify-website/scripts/serve_site.mjs sites/fernhill-bank --port 8092 --open-as localhost
+    node starter/skills/agentify-website/scripts/serve_site.mjs sites/postwell-mail --port 8093 --open-as localhost
+    node starter/skills/agentify-website/scripts/serve_site.mjs sites/lumen-photos --port 8094 --open-as localhost
 
-Then open http://127.0.0.1:8091/ and use ⚙ AI model settings to connect OpenRouter.
+Leave Word is at http://127.0.0.1:8091/. The account sites are on `localhost`, a different
+host name, so the browser keeps them apart and Leave Word's saved key is not sent to them.
 
 ## The assistant
 
-- Network `leave_word`, one agent `leave_word_assistant`, on OpenRouter. Network URL
-  when served locally: `http://127.0.0.1:8091/leave_word`.
-- Free models with fallback (`model-fallback.js`): `z-ai/glm-5.3:free`, then
-  `nvidia/nemotron-3-ultra-550b-a55b:free`, then `google/gemma-4-31b-it:free`. A busy
-  model (HTTP 429) is quietly retried on the next one; the last one that answered goes
-  first next time. Each retry goes to the same OpenRouter address with the same headers.
-  It does not retry your account's own free daily limit, or a model you picked yourself.
-  The execution log (⚙ Developer) shows each busy model and "Answered by ...".
+- Network `leave_word`, one agent, on OpenRouter free models with fallback
+  (`model-fallback.js`). Network URL: `http://127.0.0.1:8091/leave_word`.
 - Actions (all rules are in `app.js`, not in the AI):
-  - `check_unlocked` (read): locked or open, codes accepted, who is playing. Never codes or wishes.
-  - `list_wishes` (read): each account and Maya's wish. Only Sam, only after 2 codes.
-  - `ask_to_contact` (asks Sam first): step 1 for one account.
-  - `carry_out_wish` (asks Sam first): step 2, only after step 1, only Maya's own wish.
-  - `get_final_report` (read): only Sam, only after 2 codes.
-- The assistant cannot unlock, see trustee codes, or change a wish. The account sites
-  are not connected yet, so carrying out a wish changes nothing outside the page.
-- Other agent sites that call this network get no site actions (the bridge shares none).
-- Your messages and the wishes the assistant reads go to the AI provider you pick.
-  The key stays in your browser only. On 127.0.0.1 the runtime also saves it in a
-  cookie other local sites can read, so use a key with a low limit. When done, choose
-  Delete setup under Advanced settings, then close the tab.
+  - `check_unlocked` (read): a plain sentence on where things stand. Never codes or wishes.
+  - `list_wishes` (read): each account, Maya's wish and its site's link. Only Sam, only after 2 codes.
+  - `prepare_request` (read): builds the exact message for one account's site.
+  - `record_result` (write): records the site's reference. The code refuses any reference
+    the site did not give.
+  - `get_final_report` (read).
+- Other agent sites that call Leave Word get no site actions (its bridge shares none).
+
+## Linked sites
+
+- Network URLs: `http://localhost:8092/fernhill_bank`, `http://localhost:8093/postwell_mail`,
+  `http://localhost:8094/lumen_photos`. They work on this machine only.
+- What is sent: Leave Word's code builds each message, under 140 characters:
+  `Case LW-2026-0147; death certificate DC-5531-88; account <that account>; wish: <Maya's wish for it>`.
+  Before the runtime's consent card shows, Leave Word's `site.js` checks the message is
+  exactly that one, for that account's own site. Anything else is blocked and nothing is
+  sent. Trustee codes and the other wishes are never in it.
+- The card is the starter runtime's own. It shows the site's name, its host and the whole
+  message. Leave Word counts **Always allow** as Allow for that one message, so the card
+  and the check show every time.
+- The account site's network then runs in this browser, on the visitor's key, with only
+  the two actions its bridge shares with Leave Word: `check_death_claim` (read only, in a
+  hidden frame) and `carry_out_wish`, which opens that site's own window where the visitor
+  confirms. Leave Word's chat gets back only the reference and what was done. A call costs
+  more than the card's token estimate.
+- Without the AI: on Carry out, **Send to <site>** opens that site's page with the request;
+  confirm there, then enter its reference back in Leave Word.
 
 ## Check it
 
     node starter/skills/agentify-website/scripts/build_network.mjs sites/leaveword_agentified/leave_word.hocon --manifest sites/leaveword_agentified/agent-manifest.json --check
     node --test "sites/leaveword_agentified/tests/*.test.mjs"
+    node --test "sites/fernhill-bank/tests/*.test.mjs"
+    node --test "sites/postwell-mail/tests/*.test.mjs"
+    node --test "sites/lumen-photos/tests/*.test.mjs"
+    node starter/skills/agentify-website/scripts/check_partner.mjs http://localhost:8092/fernhill_bank --origin http://127.0.0.1:8091
 
-All people, accounts and codes are made up. No API keys belong in this folder.
+On 127.0.0.1 and localhost the runtime also saves a key in a cookie every local site on
+that host name can read: use a key with a low limit, and afterwards choose Delete setup
+under Advanced settings and close the tab. All people, accounts and codes are made up.
+No API keys belong in this folder.

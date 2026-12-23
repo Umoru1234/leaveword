@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "lumen_photos",
+      "front_man": "lumen_photos_assistant",
+      "aliases": [
+        "lumen_photos",
+        "lumen_photos_assistant"
+      ],
+      "url": "lumen_photos"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

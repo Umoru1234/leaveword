@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "fernhill_bank"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

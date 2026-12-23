@@ -5,14 +5,14 @@
       "name": "leave_word",
       "front_man": "leave_word_assistant",
       "hocon": "./leave_word.network.json",
-      "description": "For Sam, the executor: list Maya's wishes and carry them out one account at a time, with your confirmation at every step.",
+      "description": "For Sam, the executor: send each account's own site Maya's wish, with your permission on a card, and confirm each change on that site.",
       "tags": [
         "agentified-website"
       ],
       "sample_queries": [
         "Are Maya's wishes unlocked yet?",
         "What did Maya want done with each of her accounts?",
-        "Start with Fernhill Bank: ask to contact it, then carry out Maya's wish.",
+        "Start with Fernhill Bank: send it Maya's wish and carry it out.",
         "Show me the final report.",
         "Can you unlock the wishes for me, or change the wish for Lumen Photos?"
       ]
@@ -23,11 +23,15 @@
     "mock": false,
     "byok_router": "https://openrouter.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "http://localhost:8092",
+    "http://localhost:8093",
+    "http://localhost:8094"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "Calls only the three account sites in allowed_peers, after the visitor agrees on a card, with the exact message Leave Word's code builds."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -72,8 +76,8 @@
     "agentTools": [
       "check_unlocked",
       "list_wishes",
-      "ask_to_contact",
-      "carry_out_wish",
+      "prepare_request",
+      "record_result",
       "get_final_report"
     ]
   }

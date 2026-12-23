@@ -1,4 +1,5 @@
 // Leave Word demo, with an assistant. Plain JavaScript, no frameworks.
+import { partnerReference } from "./reference.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
 // methods on App.page, so both follow one set of rules. Every rule lives here, in code:
 // the AI model cannot get round it.
@@ -17,16 +18,23 @@ const TRUSTEES = [
   { name: "Ines Moreau", relation: "family lawyer", code: "W2HN-5PZE" },
 ];
 
+// Maya's case, as the made-up registry and each partner site have it on file.
+const CASE = { caseNumber: "LW-2026-0147", certificateRef: "DC-5531-88" };
+
+// Each account and the partner site that holds it. The same object feeds the page's
+// links and the assistant's reads.
 const ACCOUNTS = [
   {
-    id: "bank", name: "Fernhill Bank", kind: "Bank",
+    id: "bank", name: "Fernhill Bank", kind: "Bank", accountRef: "FB-20417", prefix: "FB",
+    site: "http://localhost:8092/", network: "http://localhost:8092/fernhill_bank", tool: "fernhill_bank",
     options: [
       "Open the bank's claim so my executor can settle my account",
       "Freeze the account until my executor contacts the bank",
     ],
   },
   {
-    id: "mail", name: "Postwell Mail", kind: "Email",
+    id: "mail", name: "Postwell Mail", kind: "Email", accountRef: "PM-77310", prefix: "PM",
+    site: "http://localhost:8093/", network: "http://localhost:8093/postwell_mail", tool: "postwell_mail",
     options: [
       "Send my goodbye note to my contacts, then close the inbox",
       "Close the inbox quietly",
@@ -34,9 +42,10 @@ const ACCOUNTS = [
     ],
   },
   {
-    id: "photos", name: "Lumen Photos", kind: "Photos",
+    id: "photos", name: "Lumen Photos", kind: "Photos", accountRef: "LP-90551", prefix: "LP",
+    site: "http://localhost:8094/", network: "http://localhost:8094/lumen_photos", tool: "lumen_photos",
     options: [
-      "Give a full copy to Priya, then close the account",
+      "Give a full copy to my sister, then close the account",
       "Turn the account into a memorial album",
       "Delete everything",
     ],
@@ -50,13 +59,14 @@ const START = {
   sealed: false,
   entered: ["", ""],
   unlocked: false,
-  steps: {},          // per account: "allowed" (contact allowed), then "done"
+  steps: {},          // per account: "sent" (Sam allowed sending), then "done"
+  references: {},     // per account: the partner's reference, once done
   log: [],            // what happened, for the final report
 };
 
 const STEP_WORDS = {
   undefined: "Not started",
-  allowed: "Contact allowed, change not confirmed yet",
+  sent: "Sent to the account's site, waiting for its reference",
   done: "Done",
 };
 
@@ -77,6 +87,8 @@ export class LeaveWordPage {
   constructor() {
     this.storage = openStorage();
     this.state = this.load();
+    this.typed = {};    // references Sam is typing on the Carry out screen, not saved
+    this.flash = {};    // the latest refusal shown under an account, not saved
   }
 
   load() {
@@ -166,6 +178,8 @@ export class LeaveWordPage {
       kind: acc.kind,
       wish: this.wishText(acc),
       step: STEP_WORDS[this.state.steps[acc.id]],
+      partnerSite: acc.site,
+      ...(this.state.references[acc.id] ? { reference: this.state.references[acc.id] } : {}),
     };
   }
 
@@ -192,48 +206,92 @@ export class LeaveWordPage {
     };
   }
 
-  // ----- Step 1 for each account: Sam allows contact with its site. -----
+  // ----- What Leave Word sends to a partner. Built here, never by the AI. -----
+  // Only the case number, the certificate reference, that account's reference and
+  // Maya's wish for that one account. No trustee code and no other wish, ever.
 
-  checkContact(id) {
+  sends(acc) {
+    return { caseNumber: CASE.caseNumber, certificateRef: CASE.certificateRef, accountRef: acc.accountRef, wish: this.wishText(acc) };
+  }
+
+  // The exact message, short enough for the consent card to show all of it (140).
+  requestText(acc) {
+    const x = this.sends(acc);
+    return `Case ${x.caseNumber}; death certificate ${x.certificateRef}; account ${x.accountRef}; wish: ${x.wish}`;
+  }
+
+  prepareRequest(id) {
     const gate = this.gate();
     if (!gate.ok) return gate;
     const acc = this.account(id);
     if (!acc) return { ok: false, reason: `There is no account called ${id}.`, field: "accountId" };
-    const step = this.state.steps[id];
-    if (step === "done") return { ok: false, reason: `Maya's wish for ${acc.name} has already been carried out.`, field: "accountId" };
-    if (step === "allowed") return { ok: false, reason: `Sam has already allowed contact with ${acc.name}. The next step is to carry out the wish.`, field: "accountId" };
-    return { ok: true, account: acc.name, wish: this.wishText(acc) };
+    if (this.state.steps[id] === "done") return { ok: false, reason: `Maya's wish for ${acc.name} has already been carried out.`, field: "accountId" };
+    return {
+      ok: true,
+      accountId: id,
+      account: acc.name,
+      partnerTool: acc.tool,
+      partnerSite: acc.site,
+      requestText: this.requestText(acc),
+      sends: this.sends(acc),
+    };
   }
 
-  requestContact(id) {
-    const check = this.checkContact(id);
-    if (!check.ok) return check;
-    this.state.steps[id] = "allowed";
-    this.note(`${this.who()} allowed contact with ${check.account}.`);
+  // Leave Word's check on every message to a partner, before the consent card shows.
+  // It passes only the exact message prepareRequest builds, to that account's own site.
+  matchRequest(host, text) {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    const acc = ACCOUNTS.find((a) => new URL(a.site).host === host);
+    if (!acc) return { ok: false, reason: `Leave Word blocked this: ${host} is not one of Maya's account sites. Nothing was sent.` };
+    if (this.state.steps[acc.id] === "done") return { ok: false, reason: `Leave Word blocked this: Maya's wish for ${acc.name} has already been carried out. Nothing was sent.` };
+    if (text !== this.requestText(acc)) {
+      return { ok: false, reason: `Leave Word blocked this message to ${acc.name}: it is not exactly the message Leave Word built. Nothing was sent. Call website_prepare_request and send its requestText unchanged.` };
+    }
+    return { ok: true, accountId: acc.id, account: acc.name };
+  }
+
+  // Sam allowed sending: on the consent card, or with the page's Send button.
+  markSent(id) {
+    const acc = this.account(id);
+    if (!acc || this.state.steps[id] === "done") return;
+    this.state.steps[id] = "sent";
+    this.note(`Sam allowed Leave Word to send ${acc.name} the case, certificate and account references and Maya's wish for it.`);
     this.changed();
-    showScreen("carry");
-    return { ok: true, accountId: id, account: check.account, step: STEP_WORDS.allowed, nextStep: "carry_out_wish" };
   }
 
-  // ----- Step 2 for each account: Sam confirms carrying out Maya's own wish. -----
-  // The wish always comes from Maya's locked Setup. Nobody can pass in a different one.
+  // Without the AI: Sam's Send button. Returns the partner page to open, with the request.
+  sendByHand(id) {
+    const check = this.prepareRequest(id);
+    if (!check.ok) return check;
+    this.markSent(id);
+    return { ok: true, url: `${check.partnerSite}#leaveword=${encodeURIComponent(JSON.stringify(check.sends))}` };
+  }
 
-  checkCarryOut(id) {
+  // ----- Recording what the partner did. The reference must be the partner's real one. -----
+
+  checkRecord(id, reference) {
     const gate = this.gate();
     if (!gate.ok) return gate;
     const acc = this.account(id);
     if (!acc) return { ok: false, reason: `There is no account called ${id}.`, field: "accountId" };
     const step = this.state.steps[id];
     if (step === "done") return { ok: false, reason: `Maya's wish for ${acc.name} has already been carried out.`, field: "accountId" };
-    if (step !== "allowed") return { ok: false, reason: `Sam has not allowed contact with ${acc.name} yet. Ask to contact it first.`, field: "accountId" };
-    return { ok: true, account: acc.name, wish: this.wishText(acc) };
+    if (step !== "sent") return { ok: false, reason: `Nothing has been sent to ${acc.name} yet.`, field: "accountId" };
+    const x = this.sends(acc);
+    const expected = partnerReference(acc.prefix, x.caseNumber, x.accountRef, x.wish);
+    if (String(reference ?? "").trim().toUpperCase() !== expected) {
+      return { ok: false, reason: `That is not the reference ${acc.name} gives for this request. Check it on ${acc.name}'s site.`, field: "reference" };
+    }
+    return { ok: true, account: acc.name, wish: x.wish, reference: expected };
   }
 
-  carryOut(id) {
-    const check = this.checkCarryOut(id);
+  recordResult(id, reference) {
+    const check = this.checkRecord(id, reference);
     if (!check.ok) return check;
     this.state.steps[id] = "done";
-    this.note(`${this.who()} confirmed at ${check.account}: ${check.wish}.`);
+    this.state.references[id] = check.reference;
+    this.note(`${check.account} confirmed Maya's wish: ${check.wish} (reference ${check.reference}).`);
     this.changed();
     showScreen("carry");
     return {
@@ -241,8 +299,8 @@ export class LeaveWordPage {
       accountId: id,
       account: check.account,
       wishCarriedOut: check.wish,
+      reference: check.reference,
       step: STEP_WORDS.done,
-      note: "Demo only: the account's own site is not connected yet, so nothing outside this page changed.",
       accountsLeft: ACCOUNTS.filter((a) => this.state.steps[a.id] !== "done").map((a) => a.name),
       nextStep: "ask Sam whether to move to the next account",
     };
@@ -309,6 +367,8 @@ export class LeaveWordPage {
   }
 
   reset() {
+    this.typed = {};
+    this.flash = {};
     this.state = structuredClone(START);
     this.save();
     showScreen("home");
@@ -444,19 +504,32 @@ const screens = {
     if (!s.unlocked) return `<h1>Carry out</h1>${notice("The wishes are still locked. Two trustee codes are needed first.", true)}`;
     const isSam = s.role === "executor";
     return `<h1>Carry out</h1>
-      <p class="lead">One account at a time. Each site is contacted only with permission, and each change only after ${isSam ? "you confirm" : "Sam confirms"}.</p>
-      ${isSam ? "" : notice("Only Sam, the executor, can approve these steps. You're seeing a read-only view.", true)}
+      <p class="lead">One account at a time. Leave Word sends each account's own site only what it needs, after ${isSam ? "you allow" : "Sam allows"} it. The change is confirmed on that site.</p>
+      ${isSam ? "" : notice("Only Sam, the executor, can do these steps. You're seeing a read-only view.", true)}
       ${notice(isSam
-        ? "Use the buttons below, or ask the assistant at the bottom of the page. Either way, you confirm every step yourself."
-        : "Sam can use the buttons below or the assistant. Sam confirms every step either way.", true)}
+        ? "Use the buttons below, or ask the assistant at the bottom of the page. Either way, you allow every message and confirm every change yourself."
+        : "Sam can use the buttons below or the assistant.", true)}
       ${ACCOUNTS.map((a) => {
         const step = s.steps[a.id];
-        const tag = step === "done" ? `<span class="tag done">Done</span>` : step === "allowed" ? `<span class="tag">Waiting for confirmation</span>` : `<span class="tag">Not started</span>`;
+        const x = page.sends(a);
+        const tag = step === "done" ? `<span class="tag done">Done</span>` : step === "sent" ? `<span class="tag">Waiting for ${a.name}</span>` : `<span class="tag">Not started</span>`;
+        const flash = page.flash[a.id] ? `<p class="bad">${esc(page.flash[a.id])}</p>` : "";
         let act = "";
-        if (isSam && !step) act = `<button class="btn ghost" data-do="allow" data-id="${a.id}">Allow contact with ${a.name}</button>`;
-        if (isSam && step === "allowed") act = `<p>Planned change: <strong>${esc(page.wishText(a))}</strong>.</p>
-          <button class="btn accent" data-do="confirm" data-id="${a.id}">Confirm this change</button>`;
-        return `<div class="card"><div class="row"><div><h3>${a.name}</h3><p class="meta">Maya's wish: ${esc(page.wishText(a))}</p></div>${tag}</div>${act}</div>`;
+        if (step === "done") {
+          act = `<p class="meta">Reference from ${a.name}: <strong>${esc(s.references[a.id])}</strong></p>`;
+        } else if (isSam && !step) {
+          act = `<p class="meta">Leave Word will send ${a.name} only this:</p>
+            <table class="sends"><tr><th>Case</th><td>${esc(x.caseNumber)}</td></tr><tr><th>Death certificate</th><td>${esc(x.certificateRef)}</td></tr>
+            <tr><th>Account</th><td>${esc(x.accountRef)}</td></tr><tr><th>Maya's wish</th><td>${esc(x.wish)}</td></tr></table>
+            <button class="btn ghost" data-do="send" data-id="${a.id}">Send to ${a.name}</button>`;
+        } else if (isSam && step === "sent") {
+          act = `<p>Confirm the change on <a href="${a.site}" target="_blank" rel="noopener">${a.name}'s site</a>, then enter the reference it gives you.</p>
+            <label for="ref-${a.id}">Reference from ${a.name}</label>
+            <input id="ref-${a.id}" class="code" type="text" data-ref="${a.id}" value="${esc(page.typed[a.id] || "")}" placeholder="${a.prefix}-XXXXXXX" autocomplete="off">
+            <div class="actions"><button class="btn accent" data-do="record" data-id="${a.id}">Record this reference</button>
+            <button class="btn ghost" data-do="send" data-id="${a.id}">Open ${a.name} again</button></div>`;
+        }
+        return `<div class="card"><div class="row"><div><h3>${a.name}</h3><p class="meta">Maya's wish: ${esc(page.wishText(a))}</p></div>${tag}</div>${act}${flash}</div>`;
       }).join("")}
       ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}`;
   },
@@ -466,8 +539,8 @@ const screens = {
     const done = ACCOUNTS.filter((a) => s.steps[a.id] === "done").length;
     return `<h1>Final report</h1>
       <p class="lead">${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.</p>
-      <table><tr><th>Account</th><th>Wish</th><th>Status</th></tr>
-        ${ACCOUNTS.map((a) => `<tr><td>${a.name}</td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td></tr>`).join("")}
+      <table><tr><th>Account</th><th>Wish</th><th>Status</th><th>Reference</th></tr>
+        ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td>${esc(s.references[a.id] || "")}</td></tr>`).join("")}
       </table>
       <h2>Record</h2>
       <table><tr><th>When</th><th>What happened</th></tr>
@@ -505,6 +578,10 @@ view.addEventListener("change", (e) => {
 
 view.addEventListener("input", (e) => {
   const t = e.target;
+  if (t.dataset.ref !== undefined) {
+    App.page.typed[t.dataset.ref] = t.value;
+    return;
+  }
   if (t.dataset.code === undefined) return;
   const result = App.page.enterCode(Number(t.dataset.code), t.value);
   if (!result.ok) return;
@@ -521,10 +598,20 @@ view.addEventListener("click", (e) => {
     seal: () => page.seal(),
     give: () => page.giveCode(),
     unlock: () => page.unlock(),
-    allow: () => page.requestContact(id),
-    confirm: () => page.carryOut(id),
+    send: () => {
+      const r = page.sendByHand(id);
+      // Clicking Send is Sam's permission. The partner's page opens with the request.
+      if (r.ok) globalThis.open?.(r.url, "_blank", "noopener");
+      return r;
+    },
+    record: () => page.recordResult(id, page.typed[id]),
   }[b.dataset.do];
-  if (run) run();
+  if (!run) return;
+  const result = run();
+  if (id) {
+    page.flash[id] = result.ok ? "" : result.reason;
+    render();
+  }
 });
 
 document.getElementById("reset").addEventListener("click", () => App.page.reset());

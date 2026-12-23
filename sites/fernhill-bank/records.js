@@ -1,0 +1,119 @@
+// This partner's made-up records of Maya's account, and the rules for a Leave Word
+// request. No page code here: the page, its assistant, the bridge's hidden frame and the
+// confirm window all use this one file, so they follow one set of rules.
+import { CONFIG } from "./partner-config.js";
+import { partnerReference } from "./reference.js";
+
+const STORE_KEY = `${CONFIG.network}-state`;
+
+// This site's localStorage, or none (a test, or a browser that blocks it).
+function openStorage() {
+  try {
+    const s = globalThis.localStorage;
+    s.getItem(STORE_KEY);
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export class Records {
+  constructor() {
+    this.storage = openStorage();
+    this.state = this.load();
+  }
+
+  load() {
+    try {
+      return { done: null, ...(JSON.parse(this.storage?.getItem(STORE_KEY) ?? "null") || {}) };
+    } catch {
+      return { done: null };
+    }
+  }
+
+  save() { this.storage?.setItem(STORE_KEY, JSON.stringify(this.state)); }
+
+  static wishes() { return CONFIG.wishes.map((w) => w.wish); }
+
+  // What this site shows about the account. The death notice is on file here.
+  account() {
+    return {
+      ok: true,
+      site: CONFIG.name,
+      holder: CONFIG.holder,
+      account: CONFIG.accountLabel,
+      details: Object.fromEntries(CONFIG.details),
+      deathNoticeOnFile: `Death certificate ${CONFIG.notice.certificateRef}, received ${CONFIG.notice.received} from ${CONFIG.notice.from}, for Leave Word case ${CONFIG.notice.caseNumber}.`,
+      wishesThisSiteCanCarryOut: Records.wishes(),
+      executorRequest: this.state.done
+        ? `Done on ${this.state.done.at}: ${this.state.done.wish} (reference ${this.state.done.reference})`
+        : "None carried out yet.",
+    };
+  }
+
+  // Check a death claim against this site's records. Changes nothing.
+  checkClaim(args) {
+    const caseNumber = String(args?.caseNumber ?? "").trim().toUpperCase();
+    const certificateRef = String(args?.certificateRef ?? "").trim().toUpperCase();
+    const accountRef = String(args?.accountRef ?? "").trim().toUpperCase();
+    if (accountRef !== CONFIG.accountRef) {
+      return { ok: false, reason: `${CONFIG.name} has no account ${accountRef || "(none given)"} on record.`, field: "accountRef" };
+    }
+    if (certificateRef !== CONFIG.notice.certificateRef) {
+      return { ok: false, reason: `Death certificate ${certificateRef || "(none given)"} does not match the notice on file for this account.`, field: "certificateRef" };
+    }
+    if (caseNumber !== CONFIG.notice.caseNumber) {
+      return { ok: false, reason: `Case ${caseNumber || "(none given)"} is not the Leave Word case on file for this account.`, field: "caseNumber" };
+    }
+    return {
+      ok: true,
+      claimMatches: true,
+      site: CONFIG.name,
+      holder: CONFIG.holder,
+      account: CONFIG.accountLabel,
+      wishesThisSiteCanCarryOut: Records.wishes(),
+    };
+  }
+
+  // The read-only check in front of carryOut.
+  checkWish(args) {
+    const claim = this.checkClaim(args);
+    if (!claim.ok) return claim;
+    const found = CONFIG.wishes.find((w) => w.wish === args.wish);
+    if (!found) return { ok: false, reason: `${CONFIG.name} cannot carry out that wish for this account.`, field: "wish" };
+    if (this.state.done) {
+      return { ok: false, reason: `An executor request for this account was already carried out (reference ${this.state.done.reference}).` };
+    }
+    return {
+      ok: true,
+      account: CONFIG.accountLabel,
+      wish: found.wish,
+      willDo: found.done,
+      caseNumber: CONFIG.notice.caseNumber,
+      certificateRef: CONFIG.notice.certificateRef,
+      accountRef: CONFIG.accountRef,
+    };
+  }
+
+  // Carry out one of Maya's wishes, after the visitor confirmed on this site.
+  carryOut(args) {
+    const check = this.checkWish(args);
+    if (!check.ok) return check;
+    const reference = partnerReference(CONFIG.prefix, check.caseNumber, check.accountRef, check.wish);
+    this.state.done = { wish: check.wish, reference, at: new Date().toLocaleString() };
+    this.save();
+    return {
+      ok: true,
+      site: CONFIG.name,
+      reference,
+      account: check.account,
+      wish: check.wish,
+      whatWasDone: check.willDo,
+    };
+  }
+
+  reset() {
+    this.state = { done: null };
+    this.save();
+  }
+}

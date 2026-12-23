@@ -3,7 +3,8 @@
 // "actions.agentTools" become model tools, called website_<name>.
 //
 // Every rule is in app.js (LeaveWordPage). This file only wraps those methods: the
-// model cannot unlock the wishes, see a trustee code, or write its own wish.
+// model cannot unlock the wishes, see a trustee code, write its own message to a
+// partner, or record a reference the partner did not give.
 import { App, LeaveWordPage } from "./app.js";
 
 const ACCOUNT_ID = {
@@ -21,8 +22,8 @@ class SiteActions {
   static registerActions(actions) {
     actions.register(SiteActions.checkUnlockedAction());
     actions.register(SiteActions.listWishesAction());
-    actions.register(SiteActions.askToContactAction());
-    actions.register(SiteActions.carryOutWishAction());
+    actions.register(SiteActions.prepareRequestAction());
+    actions.register(SiteActions.recordResultAction());
     actions.register(SiteActions.finalReportAction());
   }
 
@@ -43,40 +44,43 @@ class SiteActions {
   static listWishesAction() {
     return {
       name: "list_wishes",
-      description: "List each account with its accountId, its exact name, Maya's wish for it, and its step (not started, contact allowed, or done). Call it in the same turn before naming any account, and use the names exactly as given. Works only for Sam once the wishes are open; otherwise returns ok false with the reason and no accounts.",
+      description: "List each account with its accountId, its exact name, Maya's wish for it, its step (not started, sent, or done), its own site's link, and its reference once done. Call it in the same turn before naming any account, and use the names exactly as given. Works only for Sam once the wishes are open; otherwise returns ok false with the reason and no accounts.",
       effect: "read",
       inputSchema: SiteActions.noArgs(),
       execute: () => App.page.listWishes(),
     };
   }
 
-  static askToContactAction() {
+  static prepareRequestAction() {
     return {
-      name: "ask_to_contact",
-      description: "Step 1 for one account: ask Sam for permission to contact that account's site. When Sam asks to start on an account or to carry out wishes, call it straight away; the browser asks Sam with a button, so do not ask in chat. If it succeeds, call website_carry_out_wish for the same account next. Read website_list_wishes first in the same turn.",
-      effect: "irreversible",
+      name: "prepare_request",
+      description: "Build the exact message for one account's own site: Leave Word's case number, the death certificate reference, that account's reference and Maya's wish for it, nothing else. Returns requestText and partnerTool. Send requestText unchanged, as the request, to that partner tool: Leave Word blocks any other text, and Sam sees it on a card first. Changes nothing. Works only for Sam once the wishes are open.",
+      effect: "read",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         required: ["accountId"],
         properties: { accountId: ACCOUNT_ID },
       },
-      execute: (args) => App.page.requestContact(args.accountId),
+      execute: (args) => App.page.prepareRequest(args.accountId),
     };
   }
 
-  static carryOutWishAction() {
+  static recordResultAction() {
     return {
-      name: "carry_out_wish",
-      description: "Step 2 for one account: carry out Maya's own wish for it, exactly as she wrote it. You cannot change the wish. Call it right after website_ask_to_contact succeeds for that account, without waiting for Sam to type anything; the browser asks Sam with a button. When it succeeds, tell Sam the account and wish from the result, then ask whether to move to the next account. Read website_list_wishes first in the same turn.",
-      effect: "irreversible",
+      name: "record_result",
+      description: "Record that an account's own site carried out Maya's wish, with the reference that site returned. Call it only when the visitor asks for wishes to be carried out, right after the partner tool returned a reference for that account. Leave Word's code checks the reference is that site's real one and refuses any other. Returns what was done and the accounts left.",
+      effect: "write",
       inputSchema: {
         type: "object",
         additionalProperties: false,
-        required: ["accountId"],
-        properties: { accountId: ACCOUNT_ID },
+        required: ["accountId", "reference"],
+        properties: {
+          accountId: ACCOUNT_ID,
+          reference: { type: "string", minLength: 1, maxLength: 20, description: "The reference the partner tool returned, copied exactly." },
+        },
       },
-      execute: (args) => App.page.carryOut(args.accountId),
+      execute: (args) => App.page.recordResult(args.accountId, args.reference),
     };
   }
 

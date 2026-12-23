@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "postwell_mail",
+      "front_man": "postwell_mail_assistant",
+      "aliases": [
+        "postwell_mail",
+        "postwell_mail_assistant"
+      ],
+      "url": "postwell_mail"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,198 @@
+/* Lumen Photos: a made-up partner site. Same quiet layout as Leave Word, in its own colour. */
+:root {
+  --ink: #1c2430;
+  --ink-soft: #5b6573;
+  --line: #e3e5e8;
+  --paper: #ffffff;
+  --wash: #f6f7f8;
+  --accent: #5b3f8c;
+  --accent-wash: #f3eff9;
+  --radius: 6px;
+}
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.6 Georgia, "Times New Roman", serif;
+}
+
+button, input, select { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+small, .meta, .role, .steps, .foot, label, th { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* Top bar */
+.top {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+  padding: 1.25rem 2rem; border-bottom: 1px solid var(--line);
+}
+.brand { font-size: 1.25rem; color: var(--ink); text-decoration: none; letter-spacing: .02em; }
+.role { display: flex; align-items: center; gap: .4rem; font-size: 14px; }
+.role-label { color: var(--ink-soft); margin-right: .25rem; }
+.role button {
+  background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: .35rem .9rem; cursor: pointer;
+}
+.role button small { color: var(--ink-soft); }
+.role button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.role button[aria-pressed="true"] small { color: #c9ced6; }
+
+/* Screen list */
+.steps {
+  display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center;
+  padding: 1rem 2rem; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.steps a { color: var(--ink-soft); text-decoration: none; padding-bottom: .2rem; border-bottom: 2px solid transparent; }
+.steps a span { display: inline-block; width: 1.4em; color: var(--ink-soft); }
+.steps a.here { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* Page body */
+main { max-width: 44rem; margin: 0 auto; padding: 4rem 2rem 5rem; outline: none; }
+h1 { font-weight: normal; font-size: 2.2rem; line-height: 1.2; margin: 0 0 1rem; }
+h2 { font-weight: normal; font-size: 1.3rem; margin: 3rem 0 1rem; }
+p { margin: 0 0 1.2rem; }
+.lead { font-size: 1.2rem; color: var(--ink-soft); }
+.meta { font-size: 14px; color: var(--ink-soft); }
+
+.notice {
+  border-left: 3px solid var(--accent); background: var(--accent-wash);
+  padding: 1rem 1.25rem; margin: 2rem 0; border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 16px;
+}
+.notice.quiet { border-left-color: var(--line); background: var(--wash); }
+
+/* Account and step cards */
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; margin: 1rem 0; }
+.card h3 { font-weight: normal; font-size: 1.15rem; margin: 0 0 .2rem; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+label { display: block; font-size: 14px; color: var(--ink-soft); margin: 1rem 0 .3rem; }
+select, input[type="text"] {
+  width: 100%; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper);
+}
+input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+
+.btn {
+  display: inline-block; padding: .6rem 1.2rem; border-radius: var(--radius); cursor: pointer;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--paper); text-decoration: none; font-size: 15px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.btn.ghost { background: none; color: var(--ink); }
+.btn.accent { background: var(--accent); border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 2rem; }
+.link { background: none; border: none; color: var(--accent); cursor: pointer; text-decoration: underline; padding: 0; font-size: inherit; }
+
+.code-box {
+  font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: .12em;
+  padding: 1rem 1.25rem; background: var(--wash); border-radius: var(--radius); margin: .5rem 0 1rem;
+}
+
+.tag { font: 13px system-ui, sans-serif; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); white-space: nowrap; }
+.tag.done { border-color: var(--accent); color: var(--accent); }
+.tag.locked { background: var(--wash); }
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 16px; }
+th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; }
+
+.foot { text-align: center; font-size: 13px; color: var(--ink-soft); padding: 2rem; border-top: 1px solid var(--line); }
+
+@media (max-width: 600px) {
+  .top, .steps { padding-left: 1rem; padding-right: 1rem; }
+  main { padding: 2.5rem 1.25rem 4rem; }
+  .steps { gap: 1rem; }
+}
+
+/* ---------- Assistant (from the agentify-website skill's assistant.css) ---------- */
+.assistant {
+  max-width: 60rem; margin: 0 auto; padding: 3rem 2rem 4rem;
+  border-top: 1px solid var(--line);
+}
+.assistant h2 { margin-top: 0; }
+.assistant-note, #assistant-status { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-soft); }
+
+/* The runtime reads these variables. White text sits on --ns-primary and --ns-accent,
+   so both stay dark: the site's ink and its accent green. */
+#agent-app {
+  --ns-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ns-bg: #ffffff;
+  --ns-fg: #1c2430;
+  --ns-primary: #5b3f8c;
+  --ns-accent: #5b3f8c;
+  --ns-border: #e3e5e8;
+  --ns-panelbg: #ffffff;
+  --ns-msgbg: #f6f7f8;
+  --ns-muted: #5b6573;
+}
+
+.assistant-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 600px; }
+#agent-app .ns-chat { background: var(--ns-bg); }
+
+/* Undo the site's own form rules inside the runtime's controls. */
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-header { flex-wrap: wrap; }
+#agent-app label { color: inherit; font-size: inherit; }
+#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
+#agent-app .ns-w-label { font-family: inherit; }
+#agent-app .ns-widget label { margin: 0; }
+#agent-app .ns-w-radio label,
+#agent-app .ns-w-multi label,
+#agent-app .ns-w-toggle { font-weight: 400; }
+#agent-app .ns-w-toggle { font-size: 13px; }
+#agent-app button { margin: 0; }
+#agent-app .ns-w-choice { color: var(--ns-fg); }
+#agent-app .ns-devtoggle:not(.on):hover,
+#agent-app .ns-modal-close:hover { background: transparent; }
+#agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+#agent-app .ns-consent { background: #fffbeb; }
+#agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
+#agent-app .ns-msg { overflow-wrap: break-word; }
+#agent-app .ns-consent-actions { flex-wrap: wrap; }
+#agent-app .ns-consent-actions button { white-space: nowrap; }
+#agent-app table { margin: 0; font-size: 14px; }
+
+/* The confirmation dialogs sit on <body>, outside #agent-app. */
+body > dialog h2 { margin: 0 0 12px; font: 400 1.3rem Georgia, "Times New Roman", serif; color: var(--ink); }
+body > dialog button { margin-right: 8px; }
+.assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+.assistant-review::backdrop { background: rgba(28, 36, 48, .35); }
+.assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 6px 16px; margin: 16px 0; }
+.assistant-review dt { color: var(--ink-soft); }
+.assistant-review dd { margin: 0; overflow-wrap: anywhere; }
+.assistant-review details { margin: 12px 0; font-size: 14px; color: var(--ink-soft); }
+.assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-review button { padding: .6rem 1.2rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font: inherit; }
+.assistant-review .assistant-decline { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+/* site.js places the dialog over the chat's side of the screen (placeNearChat). */
+.assistant-review.assistant-review-docked { position: fixed; margin: 0; right: auto; bottom: auto; max-width: none; max-height: calc(100vh - 32px); box-shadow: 0 12px 40px rgba(28, 36, 48, .18); }
+
+@media (max-width: 760px) {
+  .assistant { padding: 2.5rem 1.25rem 3rem; }
+  .assistant-panels { grid-template-columns: 1fr; }
+  .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+  .assistant-review dd { margin-bottom: 8px; }
+}
+
+/* Partner page */
+.top { background: var(--accent); border-bottom: none; }
+.top .brand { color: #fff; font-size: 1.3rem; }
+.tagline { color: #fff; opacity: .85; font: 14px system-ui, sans-serif; }
+.card dl, .request dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: .4rem 1.25rem; margin: 1rem 0; }
+dt { color: var(--ink-soft); font: 14px system-ui, sans-serif; }
+dd { margin: 0; }
+.request { border-color: var(--accent); border-width: 2px; background: var(--accent-wash); }
+.ok { color: #2f6b3f; }
+.bad { color: #a12a2a; }
+.ref { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; font-size: 1.15rem; }
+.btn { border-color: var(--accent); background: var(--accent); }
+.btn.ghost { color: var(--ink); border-color: var(--ink); }
+main.window { max-width: 40rem; }

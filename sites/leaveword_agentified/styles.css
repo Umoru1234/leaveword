@@ -97,6 +97,10 @@ table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 16px;
 th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; }
 
+.bad { color: #a12a2a; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+table.sends { margin: .5rem 0 1rem; font-size: 15px; }
+table.sends th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: 14px; }
+
 .foot { text-align: center; font-size: 13px; color: var(--ink-soft); padding: 2rem; border-top: 1px solid var(--line); }
 
 @media (max-width: 600px) {

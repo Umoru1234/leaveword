@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postwell Mail</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">Postwell Mail</span>
+    <span class="tagline">A made-up email site for the Leave Word demo</span>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask the Postwell Mail assistant</h2>
+    <p>The assistant can show this account record, check a Leave Word death claim against it, and carry out one of Maya's wishes after you confirm.</p>
+    <p class="assistant-note">Your messages and the records the assistant reads go to the AI provider you choose in the settings below. You confirm every change before it happens.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    Demo only. Postwell Mail, Maya and every record here are made up.
+    <button id="reset" class="link">Clear this site's executor request</button>
+  </footer>
+</body>
+</html>

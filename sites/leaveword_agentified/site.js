@@ -18,27 +18,14 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "Hello Sam. Once two trustee codes have opened Maya's wishes, I can list them, ask your permission to contact each account, and carry out each wish after you confirm.";
+  static GREETING = "Hello Sam. Once two trustee codes have opened Maya's wishes, I can send each account's own site the case details and Maya's wish for it, after you allow it on a card. You confirm each change on that site.";
 
   /**
-   * The confirmation dialog's words for each irreversible action. Name each button after
-   * what it does, so that "Cancel" never has two meanings. With no irreversible action,
-   * leave this empty.
+   * The confirmation dialog's words for each irreversible action on this page. Leave
+   * Word has none now: each change is confirmed on the account's own site, and each
+   * message to that site needs Sam's Allow on the runtime's consent card.
    */
-  static DIALOGS = {
-    ask_to_contact: {
-      title: "Contact this account?",
-      sentence: "The assistant asks your permission before it contacts any account on Maya's behalf. Nothing changes yet.",
-      confirm: "Allow contact",
-      decline: "Don't contact",
-    },
-    carry_out_wish: {
-      title: "Carry out Maya's wish?",
-      sentence: "This carries out Maya's own wish for this account, exactly as she wrote it.",
-      confirm: "Carry out this wish",
-      decline: "Not now",
-    },
-  };
+  static DIALOGS = {};
 
   /**
    * Boot the runtime and report the result in the status line.
@@ -154,13 +141,34 @@ export class AssistantMount {
    *   declines the call when this returns anything else.
    */
   static async consent(info) {
+    // Leave Word's own check comes first: only the exact message Leave Word's code built
+    // for one account may go to that account's own site. Anything else is stopped here,
+    // before the card, and nothing is sent. The thrown reason reaches the assistant as
+    // "Error from tool ...".
+    if (info?.kind !== "network") {
+      throw new Error("Leave Word blocked this: it only contacts the account sites, and only with the message it built.");
+    }
+    const check = App.page.matchRequest(info.peerOrigin, info.requestText);
+    if (!check.ok) {
+      throw new Error(check.reason);
+    }
+    // Then the runtime's own consent card, unchanged. It shows the partner's name, its
+    // host and the message, which Leave Word keeps short enough to show in full.
     // defaultConsent() adds the card at once. The card has no role, and the stylesheet
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
-    const decision = await answer;
+    let decision = await answer;
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
+    // "Always allow" would make the runtime skip the card, and this check, for that site
+    // until the page is reloaded. Leave Word counts it as Allow for this one message.
+    if (decision === "always") {
+      decision = "allow";
+    }
+    if (decision === "allow") {
+      App.page.markSent(check.accountId);
+    }
     return decision;
   }
 
@@ -224,30 +232,9 @@ export class AssistantMount {
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
   static reviewDetails(action, args) {
-    if (action === "ask_to_contact") {
-      const check = App.page.checkContact(args.accountId);
-      if (!check.ok) {
-        return {refusal: check.reason};
-      }
-      return {
-        "Account": check.account,
-        "Why": `To carry out Maya's wish: ${check.wish}`,
-        "Asked by": "Sam Okafor, executor",
-      };
-    }
-    if (action === "carry_out_wish") {
-      const check = App.page.checkCarryOut(args.accountId);
-      if (!check.ok) {
-        return {refusal: check.reason};
-      }
-      return {
-        "Account": check.account,
-        "Maya's wish": check.wish,
-        "Confirmed by": "Sam Okafor, executor",
-      };
-    }
     return {};
   }
+
 
   /**
    * Open the confirmation dialog: a question, a plain sentence, the readable details,

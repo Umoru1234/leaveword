@@ -1,0 +1,77 @@
+{
+  "brand": "Postwell Mail Assistant",
+  "networks": [
+    {
+      "name": "postwell_mail",
+      "front_man": "postwell_mail_assistant",
+      "hocon": "./postwell_mail.network.json",
+      "description": "Shows Maya Lindqvist's made-up email account record, checks a Leave Word death claim against it, and carries out one of Maya's wishes after you confirm on this site.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What does Postwell Mail have on record for this account?",
+        "Is there a death notice on file?",
+        "Leave Word case LW-2026-0147, death certificate DC-5531-88, account PM-77310: please check the claim.",
+        "Can you move the money in this account to me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no other sites. Shares two actions with Leave Word only, through its bridge."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "postwell_mail",
+    "front_man": "postwell_mail_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#9a3f12"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "postwell_mail",
+        "front_man": "postwell_mail_assistant",
+        "aliases": [
+          "postwell_mail",
+          "postwell_mail_assistant"
+        ],
+        "url": "postwell_mail"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_account",
+      "check_death_claim",
+      "carry_out_wish"
+    ]
+  }
+}
