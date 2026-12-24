@@ -1,8 +1,9 @@
 // Free-model fallback for OpenRouter. Leave Word's own code, not part of runtime/.
 //
-// Free models on OpenRouter are often busy and answer HTTP 429. This wraps the page's
-// fetch so that a chat request to OpenRouter that gets a 429 is sent again, unchanged
-// except for the model, to the next free model in MODELS. It remembers the model that
+// Free models on OpenRouter are often busy (HTTP 429), and a free model's only provider
+// is sometimes down (HTTP 404, or "Provider returned error"). This wraps the page's
+// fetch so that a chat request to OpenRouter that gets such a reply is sent again,
+// unchanged except for the model, to the next free model in MODELS. It remembers the model that
 // last answered, so later calls start there.
 //
 // It never reads, stores or moves the key: each retry goes to the same OpenRouter address
@@ -16,11 +17,11 @@ export class ModelFallback {
   /**
    * Free OpenRouter models that make tool calls, each run by a different company, so one
    * busy provider cannot block all three. Checked against OpenRouter's public model list
-   * on 2026-12-23. The first is the network's default model.
+   * on 2026-12-24, each with a working provider. The first is the network's default model.
    */
   static MODELS = [
     "z-ai/glm-5.3:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-lightning:free",
     "google/gemma-4-31b-it:free",
   ];
 
@@ -54,6 +55,20 @@ export class ModelFallback {
   }
 
   /**
+   * Why a reply should go to the next model, or null when it should be handed back.
+   *
+   * :param status: The reply's HTTP status.
+   * :param text: The reply's body.
+   * :return: Plain words for the log, such as "busy (HTTP 429)", or null.
+   */
+  static retryReason(status, text) {
+    if (status === 429) return "busy (HTTP 429)";
+    if (status === 404) return "not available just now (HTTP 404)";
+    if (status >= 400 && /provider returned error/i.test(text)) return `its provider returned an error (HTTP ${status})`;
+    return null;
+  }
+
+  /**
    * Add one line to the execution log, shown under the LLM rows.
    *
    * :param text: What happened, in plain words.
@@ -67,12 +82,12 @@ export class ModelFallback {
   }
 
   /**
-   * Send one request, trying the next free model after each 429.
+   * Send one request, trying the next free model after each busy or unavailable reply.
    *
    * :param original: The browser's own fetch.
    * :param input: The request address.
    * :param init: The request options.
-   * :return: The first reply that is not a 429, or the last 429.
+   * :return: The first reply that is not retried, or the last reply.
    */
   static async send(original, input, init) {
     const url = typeof input === "string" ? input : input?.url ?? String(input);
@@ -96,22 +111,22 @@ export class ModelFallback {
     for (let i = 0; i < order.length; i++) {
       const model = order[i];
       reply = await original(input, { ...init, body: JSON.stringify({ ...body, model }) });
-      if (reply.status !== 429) {
-        if (reply.ok) {
-          ModelFallback.preferred = models.indexOf(model);
-          ModelFallback.log(`Answered by ${model}`);
-        }
+      if (reply.ok) {
+        ModelFallback.preferred = models.indexOf(model);
+        ModelFallback.log(`Answered by ${model}`);
         return reply;
       }
       const text = await reply.clone().text().catch(() => "");
-      if (ModelFallback.isAccountLimit(text)) {
+      const reason = ModelFallback.retryReason(reply.status, text);
+      if (reason === null) return reply;
+      if (reply.status === 429 && ModelFallback.isAccountLimit(text)) {
         ModelFallback.log(`${model}: your OpenRouter account's free limit is used up (HTTP 429). Another model would not help.`);
         return reply;
       }
       const next = order[i + 1];
       ModelFallback.log(next
-        ? `${model} busy (HTTP 429), trying ${next}`
-        : `${model} busy (HTTP 429). All ${models.length} free models are busy; try again in a minute.`);
+        ? `${model} ${reason}, trying ${next}`
+        : `${model} ${reason}. None of the ${models.length} free models answered; try again in a minute.`);
     }
     return reply;
   }

@@ -84,7 +84,40 @@ test("after three busy models it stops and hands back the last 429", async () =>
   assert.equal(reply.status, 429);
   // The runtime can still read the reply's body for its error message.
   assert.equal(await reply.text(), '{"error":"third"}');
-  assert.match(logged.at(-1).model, /All 3 free models are busy/);
+  assert.match(logged.at(-1).model, /None of the 3 free models answered/);
+});
+
+test("a 404 moves on to the next model", async () => {
+  fresh();
+  const or = pretendOpenRouter([404, 200], ['{"error":{"message":"Provider returned error","code":404}}']);
+  const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
+  assert.equal(reply.status, 200);
+  assert.deepEqual(or.calls.map((c) => c.body.model), [FIRST, SECOND]);
+  assert.deepEqual(logged.map((l) => l.model), [`${FIRST} not available just now (HTTP 404), trying ${SECOND}`, `Answered by ${SECOND}`]);
+  assert.equal(ModelFallback.preferred, 1);
+});
+
+test("'Provider returned error' moves on, whatever the status", async () => {
+  fresh();
+  const or = pretendOpenRouter([502, 400, 200], [
+    '{"error":{"message":"Provider returned error","code":502}}',
+    '{"error":{"message":"Provider returned error","code":400}}',
+  ]);
+  const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
+  assert.equal(reply.status, 200);
+  assert.deepEqual(or.calls.map((c) => c.body.model), [FIRST, SECOND, THIRD]);
+  assert.match(logged[0].model, /its provider returned an error \(HTTP 502\), trying/);
+  assert.equal(ModelFallback.preferred, 2);
+});
+
+test("after three unavailable models it hands back the last reply for the runtime to show", async () => {
+  fresh();
+  const or = pretendOpenRouter([404, 429, 404], ["x", "y", '{"error":{"message":"Provider returned error"}}']);
+  const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
+  assert.equal(or.calls.length, 3);
+  assert.equal(reply.status, 404);
+  assert.equal(await reply.text(), '{"error":{"message":"Provider returned error"}}');
+  assert.match(logged.at(-1).model, /None of the 3 free models answered/);
 });
 
 test("the account's own free limit is not retried", async () => {
@@ -96,13 +129,15 @@ test("the account's own free limit is not retried", async () => {
   assert.match(logged[0].model, /free limit is used up/);
 });
 
-test("other errors, such as a bad key, are not retried", async () => {
-  fresh();
-  const or = pretendOpenRouter([401]);
-  const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
-  assert.equal(reply.status, 401);
-  assert.equal(or.calls.length, 1);
-  assert.deepEqual(logged, []);
+test("other errors, such as a bad key or a bad request, are not retried", async () => {
+  for (const [status, body] of [[401, '{"error":{"message":"No auth credentials found"}}'], [400, '{"error":{"message":"Invalid tools"}}'], [500, "oops"]]) {
+    fresh();
+    const or = pretendOpenRouter([status], [body]);
+    const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
+    assert.equal(reply.status, status);
+    assert.equal(or.calls.length, 1);
+    assert.deepEqual(logged, []);
+  }
 });
 
 test("a model the visitor picked, or another address, is left alone", async () => {

@@ -17,7 +17,7 @@
     },
 
     # The model to use when the visitor picks none: the first of the three free
-    # OpenRouter models in model-fallback.js, which tries the next one after a 429.
+    # OpenRouter models in model-fallback.js, which tries the next one when a model is busy or unavailable.
     "llm_config": {
         "model_name": "z-ai/glm-5.3:free"
     },
