@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PARTNERS, LEAVE_WORD_ORIGIN } from "../partners-src/partners.mjs";
+import { BridgePreload } from "./bridge-preload.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "partners-src");
@@ -98,6 +99,8 @@ for (const p of PARTNERS) {
   writeFileSync(path.join(out, "README.md"), readme(p));
   const build = execFileSync(process.execPath, [path.join(SKILL, "scripts", "build_network.mjs"),
     path.join(out, `${p.network}.hocon`), "--manifest", path.join(out, "agent-manifest.json")], { encoding: "utf8" });
+  // Leave Word frames this bridge with a 10-second limit: name its files up front.
+  BridgePreload.apply(out);
   const warnings = build.split("\n").filter((l) => /WARN|ERROR/.test(l));
   console.log(`${p.name}: built in sites/${p.dir}${warnings.length ? "\n  " + warnings.join("\n  ") : ""}`);
 }

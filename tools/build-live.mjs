@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITES } from "./live-addresses.mjs";
+import { BridgePreload } from "./bridge-preload.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "dist", "live");
@@ -77,6 +78,11 @@ export function buildLive() {
     writeFileSync(path.join(to, "_headers"), headersFor(s.network));
     const hocon = path.join(to, `${s.network}.hocon`);
     const out = execFileSync(process.execPath, [BUILD, hocon, "--manifest", path.join(to, "agent-manifest.json")], { encoding: "utf8" });
+    // build_network.mjs copies the bridge page afresh: add the account sites' preloads again.
+    if (existsSync(path.join(from, ".built-by-build-partners"))) {
+      BridgePreload.apply(to);
+      BridgePreload.liveAddress(to);
+    }
     const warnings = out.split("\n").filter((l) => /WARN|ERROR/.test(l) && !/works only on this machine/.test(l));
     console.log(`${s.project} (${s.live}): dist/live/${s.dir}${warnings.length ? "\n  " + warnings.join("\n  ") : ""}`);
   }

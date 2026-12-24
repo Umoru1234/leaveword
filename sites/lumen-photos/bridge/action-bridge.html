@@ -12,6 +12,22 @@
     <meta charset="utf-8">
     <meta name="robots" content="noindex">
     <title>Action bridge</title>
+    <!-- preloads: added by tools/bridge-preload.mjs -->
+    <link rel="preload" href="agent-manifest.json" as="fetch" crossorigin>
+    <link rel="modulepreload" href="../runtime/action-bridge.js">
+    <link rel="modulepreload" href="bridge-actions.js">
+    <link rel="modulepreload" href="../runtime/action-transport.js">
+    <link rel="modulepreload" href="../records.js">
+    <link rel="modulepreload" href="../schemas.js">
+    <link rel="modulepreload" href="wish-window.js">
+    <link rel="modulepreload" href="../partner-config.js">
+    <link rel="modulepreload" href="../runtime/actions.js">
+    <link rel="modulepreload" href="../runtime/form-actions.js">
+    <link rel="modulepreload" href="../runtime/discovered-actions.js">
+    <link rel="modulepreload" href="../reference.js">
+    <link rel="modulepreload" href="../runtime/trusted-types.js">
+    <link rel="modulepreload" href="../runtime/web-crypto.js">
+    <!-- /preloads -->
     <script type="module" src="../runtime/action-bridge.js"></script>
   </head>
   <body></body>
