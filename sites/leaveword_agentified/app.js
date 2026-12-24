@@ -399,7 +399,7 @@ export class LeaveWordPage {
     // Already recorded with this same reference, as when the site's window handed it to
     // this page first (recordFromSite) and the assistant records it after: say so, as done.
     const acc = this.account(id);
-    if (acc && this.state.steps[id] === "done" && this.state.references?.[id] === String(reference ?? "").trim().toUpperCase()) {
+    if (acc && this.gate().ok && this.state.steps[id] === "done" && this.state.references?.[id] === String(reference ?? "").trim().toUpperCase()) {
       return {
         ok: true,
         accountId: id,

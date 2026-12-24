@@ -718,6 +718,10 @@ class LeaveWordTest {
     assert.equal(again.reference, done.reference);
     // A different reference afterwards is still refused.
     assert.equal(App.page.recordResult("bank", "FB-WRONG1").ok, false);
+    // And only Sam gets an answer, even for one already recorded.
+    App.page.setRole("trustee");
+    assert.equal(App.page.recordResult("bank", done.reference).ok, false);
+    App.page.setRole("executor");
   }
 
   static async testOnlyARealConfirmedReferenceIsTaken() {

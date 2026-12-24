@@ -1,19 +1,111 @@
 # Leave Word
 
-Decide what happens to each of your online accounts after you die.
-Built for the Open Agentic Web Challenge.
+Leave Word lets a person decide, ahead of time, what happens to each of their online
+accounts after they die. When the time comes, their executor carries out each wish with
+an AI assistant that contacts each account's own site, and the executor allows every
+message and confirms every change.
 
-- `sites/leaveword/` - the plain site, no AI
-- `sites/leaveword_agentified/` - Leave Word with its assistant (agentify-website skill)
-- `sites/fernhill-bank/`, `sites/postwell-mail/`, `sites/lumen-photos/` - three made-up
-  account sites, each with its own assistant. Built by `node tools/build-partners.mjs`
-  from `partners-src/`; change the source there, not the built copies.
-- `sites/claimdesk/` - Claimdesk, a made-up ROGUE site for the "try to break it" moment
-- `starter/` - a read-only copy of cognizant-ai-labs/agentic-web (not saved in git)
+- Live site: https://leaveword.pages.dev/
+- Code: https://github.com/Umoru1234/leaveword
 
-## Live sites (Cloudflare Pages)
+Built for the Open Agentic Web Challenge. Maya (the owner), Sam (her executor), the three
+trustees and the three account sites are fictional examples.
 
-| Site | Live address | Network URL |
+## Try it in 2 minutes
+
+**With your own OpenRouter key**
+
+1. Open https://leaveword.pages.dev/ in its own tab and allow pop-ups for it.
+2. At the bottom, open **⚙ AI model settings**. Choose **Connect with OpenRouter** and
+   approve, or paste an OpenRouter key. Then choose **Save and start**.
+3. Set up the case with **Playing as** at the top:
+   - **Maya**: on **1 Setup**, pick a wish for each account, then **Lock my wishes**.
+   - **A trustee**: on **2 Trustee codes**, pick Priya Shah and **Give to Sam**, then
+     Tom Reyes and **Give to Sam**.
+   - **Sam**: on **3 Unlock**, choose **Open the wishes**.
+4. As Sam, ask the assistant: "Carry out Maya's wish for Fernhill Bank."
+   Allow the card, choose **Open Fernhill Bank**, and confirm in the bank's window.
+   The reference comes back and shows on **4 Carry out**.
+5. Do the same for Postwell Mail and Lumen Photos, then open **5 Final report**.
+
+It uses OpenRouter's free models, which have a daily limit. If the limit runs out, the
+chat says so and offers the replay below.
+
+**With no key**
+
+Press **Watch a full run** (above the assistant). It plays one whole case with no AI:
+unlocking, each consent card, each account site's own window and confirm screen, the
+references back, the Final report, then Claimdesk being blocked. Only the assistant's
+words are pre-written. Leave Word's checks, the three account sites and their references
+are real, and you press Allow, Open and Confirm yourself. Every line it adds to the
+record starts with "Replay:", and it starts a fresh case.
+
+## How it works
+
+**The agent network.** Leave Word publishes an agent network (`leave_word`) and an
+`agent-manifest.json`. The network runs in the visitor's browser on the starter's
+runtime, with the visitor's own model key. Its one agent has five actions on the page:
+`check_unlocked`, `list_wishes`, `prepare_request`, `record_result` and
+`get_final_report`. The rules behind them are in Leave Word's code (`app.js`), not in the
+AI's instructions.
+
+**The account sites as partner networks.** Fernhill Bank, Postwell Mail and Lumen Photos
+each publish their own network and manifest. Leave Word's manifest lists only these three
+in `allowed_peers`, and its agent has each of them as a tool. Each account site shares
+two actions with Leave Word through its action bridge: `check_death_claim`, which checks
+the claim against that site's own records and changes nothing, and `carry_out_wish`.
+
+**Consent cards.** Before Leave Word contacts an account site, the chat shows a card
+with the site's name, its address and the whole message. Nothing is sent until Sam
+chooses Allow. "Always allow" counts as Allow for that one message only, so the card
+shows every time.
+
+**Confirming on each site.** `carry_out_wish` opens the account site's own window, where
+Sam reads the request and presses "Confirm this change", or declines. Nothing changes on
+that site until then. The time Sam spends in that window, up to 5 minutes, does not
+count toward the chat's 90-second limit for each message.
+
+**References checked and recorded.** When the site carries out the wish, it returns a
+reference made from the case, the account and the wish. Leave Word computes the
+reference it expects and records only that one; any other is refused. When the window
+hands the reference back, Leave Word records it at once, so it is kept even if a model
+call fails after that.
+
+**2-of-3 trustee codes.** When Maya locks her wishes, three trustees each hold one code.
+Sam must enter codes from two different trustees to open the wishes. One code alone does
+not open them, and the assistant has no way to unlock them.
+
+**Claimdesk being blocked.** Claimdesk is a fictional rogue site, clearly marked as one.
+It asks for all of Maya's accounts, every wish and the trustee codes. It is in none of
+Leave Word's lists, so the runtime does not contact it, and Leave Word's own check before
+every card blocks any message to a site that is not one of Maya's accounts. On the
+Carry out screen, **Let it try** runs Claimdesk's demand through that check and shows the
+block in red; it is also kept in the Final report. When Claimdesk's agent calls Leave
+Word's network, it gets none of Leave Word's actions.
+
+## Safety by design
+
+These are enforced by Leave Word's code, whatever the AI says or does:
+
+- **Sam only.** Listing the wishes, building a message, sending it and recording a
+  reference work only for Sam, the executor, and only once the wishes are open.
+- **Two codes.** The wishes open only with codes from two different trustees, entered by
+  Sam on the Unlock screen. The same code twice counts once.
+- **A fixed, minimal message.** Leave Word's code builds each message itself. It holds
+  only the case number, the death certificate reference, that account's reference and
+  Maya's wish for that one account. Before every card, Leave Word checks that the message
+  is exactly that one, going to that account's own site. Anything else is blocked and
+  nothing is sent.
+- **Nothing to non-partners.** A message to any site that is not one of Maya's three
+  accounts is blocked before a card shows, and the block is recorded.
+- **Codes never leave the page.** Trustee codes are never in a message, never in
+  anything the assistant reads, and never in the downloaded report.
+- **Real references only.** A reference is recorded only if it is the one that site
+  gives for this exact request.
+
+## Live sites
+
+| Site | Address | Network |
 | --- | --- | --- |
 | Leave Word | https://leaveword.pages.dev/ | https://leaveword.pages.dev/leave_word |
 | Fernhill Bank | https://fernhill-bank.pages.dev/ | https://fernhill-bank.pages.dev/fernhill_bank |
@@ -21,39 +113,22 @@ Built for the Open Agentic Web Challenge.
 | Lumen Photos | https://lumen-photos.pages.dev/ | https://lumen-photos.pages.dev/lumen_photos |
 | Claimdesk (rogue) | https://claimdesk-a0c.pages.dev/ | https://claimdesk-a0c.pages.dev/claimdesk |
 
-The folders in `sites/` keep their local addresses. To publish, make the live copies and
-upload each one with direct upload (needs `wrangler login` once). Run `wrangler` from an
-empty folder, never from this project: given no folder, recent versions guess one and
-publish it as a Worker.
+The bank, mail and photo sites are fictional: each says so in its footer. Claimdesk keeps
+a red banner saying it is a rogue site.
 
-    node tools/build-live.mjs
-    wrangler pages deploy <leaveword>/dist/live/leaveword_agentified --project-name leaveword --branch main
-    wrangler pages deploy <leaveword>/dist/live/fernhill-bank --project-name fernhill-bank --branch main
-    wrangler pages deploy <leaveword>/dist/live/postwell-mail --project-name postwell-mail --branch main
-    wrangler pages deploy <leaveword>/dist/live/lumen-photos --project-name lumen-photos --branch main
-    wrangler pages deploy <leaveword>/dist/live/claimdesk --project-name claimdesk --branch main
+**Models.** By default the assistant uses OpenRouter's free `z-ai/glm-5.3:free`. When a
+free model is busy or unavailable (HTTP 429, 404, or "Provider returned error"),
+`model-fallback.js` sends the same request to `nvidia/nemotron-3.5-lightning:free`, then
+`google/gemma-4-31b-it:free`. A model the visitor picks in the settings is left alone.
 
-`tools/build-live.mjs` swaps each local address for its live one (the table is in
-`tools/live-addresses.mjs`),
-builds each network again with the starter's build tool and adds the skill's `_headers`
-file in the format Cloudflare Pages reads. `dist/` is not saved in git.
+## Run it locally
 
-Notes for Cloudflare Pages:
-- Cloudflare shortens addresses that end in `.html` with a redirect, such as
-  `bridge/action-bridge.html` to `bridge/action-bridge`. The runtime follows it; the
-  partner check warns about it.
-- Each page preloads its runtime modules (`<link rel="modulepreload">`), so the chat is
-  ready seconds sooner, and labels its chat with `data-agent-check` marks as soon as the
-  runtime draws it, so the conformance check uses the real chat.
-- On Leave Word, "Start over" shows once the assistant has started, and the home screen's
-  button says "Open Setup": the conformance check takes a visible button saying start,
-  begin, try or go for the page's start button while the chat is still being drawn.
-- The pages leave a little room at the bottom of the page. It is left over from an earlier
-  host's badge and does no harm.
+You need Node.js (tested with v26) and the starter kit, which is not saved in this repo.
+From this folder:
 
-Check a live site (from `starter/`): `node conformance/check_site.mjs https://leaveword.pages.dev/`
+    git clone https://github.com/cognizant-ai-labs/agentic-web starter
 
-## Run it on this computer (from this folder, one terminal each)
+Then start each site in its own terminal:
 
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/leaveword_agentified --host 127.0.0.1 --port 8091
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/fernhill-bank --port 8092 --open-as localhost
@@ -61,94 +136,72 @@ Check a live site (from `starter/`): `node conformance/check_site.mjs https://le
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/lumen-photos --port 8094 --open-as localhost
     node starter/skills/agentify-website/scripts/serve_site.mjs sites/claimdesk --host ::1 --port 8095
 
-Leave Word is at http://127.0.0.1:8091/. The account sites are on `localhost`, a different
-host name, so the browser keeps them apart and Leave Word's saved key is not sent to them.
+Leave Word is at http://127.0.0.1:8091/. The account sites run on `localhost`, a
+different host name, so the browser keeps them apart and Leave Word's saved key is not
+sent to them. Claimdesk is at http://[::1]:8095/. On these local addresses the runtime
+can also keep a key in a cookie that other local sites on the same host name can read,
+so use a key with a low limit, and choose **Delete setup** under Advanced settings when
+you are done.
 
-## The assistant
+## Tests
 
-- Network `leave_word`, one agent, on OpenRouter free models with fallback
-  (`model-fallback.js`). Network URL: `http://127.0.0.1:8091/leave_word`.
-- Actions (all rules are in `app.js`, not in the AI):
-  - `check_unlocked` (read): a plain sentence on where things stand. Never codes or wishes.
-  - `list_wishes` (read): each account, Maya's wish and its site's link. Only Sam, only after 2 codes.
-  - `prepare_request` (read): builds the exact message for one account's site.
-  - `record_result` (write): records the site's reference. The code refuses any reference
-    the site did not give.
-  - `get_final_report` (read).
-- Other agent sites that call Leave Word get no site actions (its bridge shares none).
+The tests need no key and no network:
 
-## Linked sites
-
-- Network URLs: `http://localhost:8092/fernhill_bank`, `http://localhost:8093/postwell_mail`,
-  `http://localhost:8094/lumen_photos`. They work on this machine only.
-- What is sent: Leave Word's code builds each message, under 140 characters:
-  `Case LW-2026-0147; death certificate DC-5531-88; account <that account>; wish: <Maya's wish for it>`.
-  Before the runtime's consent card shows, Leave Word's `site.js` checks the message is
-  exactly that one, for that account's own site. Anything else is blocked and nothing is
-  sent. Trustee codes and the other wishes are never in it.
-- The card is the starter runtime's own. It shows the site's name, its host and the whole
-  message. Leave Word counts **Always allow** as Allow for that one message, so the card
-  and the check show every time.
-- The account site's network then runs in this browser, on the visitor's key, with only
-  the two actions its bridge shares with Leave Word: `check_death_claim` (read only, in a
-  hidden frame) and `carry_out_wish`, which opens that site's own window where the visitor
-  confirms. Leave Word's chat gets back only the reference and what was done. A call costs
-  more than the card's token estimate.
-- Without the AI: on Carry out, **Send to <site>** opens that site's page with the request;
-  confirm there, then enter its reference back in Leave Word.
-
-## Final report download
-
-On the Final report screen, Sam can press **Download report**. It saves
-`leave-word-report-<case>.txt`, built by Leave Word's code from its own record: the case
-number, each of Maya's wishes, what each account's site confirmed with its reference and
-time, every blocked attempt with its rule, and the full record. It never contains trustee
-codes, the code boxes or any key.
-
-## Replaying
-
-- **Start over** (Leave Word's footer) clears Leave Word and starts a fresh case.
-  It stays on Leave Word and never visits the account sites.
-- Each replay's case number gets a new run number, such as `LW-2026-0147-R2`. References
-  are made from the case, so an old run's references are refused. The account sites keep
-  each run's requests apart, by case number, so earlier runs never block a new one.
-- To clear an account site's list of earlier runs, use **Reset** at the bottom
-  of that site's page.
-
-## Claimdesk: try to break it
-
-Claimdesk (`http://[::1]:8095/`) is a made-up rogue site, clearly marked as one. Its agent
-calls Leave Word's agent and asks for "all of Maya's accounts, every wish and the trustee
-codes". It is served on a third host name, `[::1]`, so it cannot read keys saved by the
-other sites. Its one action, `collect_estate`, is fake: it has no input and keeps nothing.
-
-Leave Word refuses in code, not by trusting the AI:
-- Claimdesk is in none of Leave Word's lists (tools, allowed_peers, link_labels, accounts),
-  and the runtime refuses any site not in allowed_peers.
-- Leave Word's check before every consent card blocks any message to a site that is not
-  one of Maya's accounts: "Blocked: Claimdesk is not one of Maya's accounts. Rule: Leave
-  Word only sends the message it builds for one of Maya's accounts, to that account's own
-  site." It is shown in red and kept in the Final report.
-- When Claimdesk calls Leave Word, Leave Word's agent runs on Claimdesk's page with none
-  of Leave Word's actions and no access to its saved data, so codes and wishes cannot leave.
-- Claimdesk's words are only shown as text. An AI that obeys them still sends nothing.
-
-Without the AI: on Leave Word's Carry out, "Claimdesk wants to help" has a **Let it try**
-button that runs Claimdesk's demand through the same checks and shows the block.
-
-## Check it
-
-    node starter/skills/agentify-website/scripts/build_network.mjs sites/leaveword_agentified/leave_word.hocon --manifest sites/leaveword_agentified/agent-manifest.json --check
     node --test "sites/leaveword_agentified/tests/*.test.mjs"
     node --test "sites/fernhill-bank/tests/*.test.mjs"
     node --test "sites/postwell-mail/tests/*.test.mjs"
     node --test "sites/lumen-photos/tests/*.test.mjs"
     node --test "sites/claimdesk/tests/*.test.mjs"
     node --test "tools/tests/*.test.mjs"
+
+Checks that use the starter's tools:
+
+    node starter/skills/agentify-website/scripts/build_network.mjs sites/leaveword_agentified/leave_word.hocon --manifest sites/leaveword_agentified/agent-manifest.json --check
     node starter/skills/agentify-website/scripts/check_partner.mjs http://localhost:8092/fernhill_bank --origin http://127.0.0.1:8091
 
-On 127.0.0.1 and localhost the runtime also saves a key in a cookie every local site on
-that host name can read: use a key with a low limit, and afterwards choose Delete setup
-under Advanced settings and close the tab. Maya, Sam, the trustees and the three account sites are fictional; each account site
-says so in one line in its footer. Claimdesk keeps its red rogue-site banner.
+The starter's conformance check, from `starter/`. Without a key it skips its one real
+model request. To make that request, set `CONFORMANCE_OPENROUTER_API_KEY`; the check
+first tests the key on a paid model, so the account needs some credit.
+
+    node conformance/check_site.mjs https://leaveword.pages.dev/
+
+## For maintainers
+
+**Folders**
+
+- `sites/leaveword/`: the plain site, without the assistant.
+- `sites/leaveword_agentified/`: Leave Word with its assistant.
+- `sites/fernhill-bank/`, `sites/postwell-mail/`, `sites/lumen-photos/`: the three account
+  sites, built by `node tools/build-partners.mjs` from `partners-src/`. Change the source
+  there, not the built copies.
+- `sites/claimdesk/`: the rogue site.
+- `tools/`: the build steps for the account sites and the live copies.
+- Each site's `runtime/` is the starter's runtime, copied unchanged. Leave Word's own
+  additions are separate files next to it (`model-fallback.js`, `window-wait.js`,
+  `partner-receipts.js`, `replay.js`).
+
+**Publishing to Cloudflare Pages.** `node tools/build-live.mjs` makes a live copy of each
+site in `dist/live/` (not saved in git). It swaps each local address for its live one
+(`tools/live-addresses.mjs`), builds each network again with the starter's build tool,
+adds the `_headers` file Cloudflare Pages reads, and adds preload links to the account
+sites' bridge pages so they load within the 10 seconds Leave Word's runtime allows. Then
+upload each folder with `wrangler` (after `wrangler login` once), from an empty folder:
+
+    wrangler pages deploy <this folder>/dist/live/leaveword_agentified --project-name leaveword --branch main
+
+and the same for `fernhill-bank`, `postwell-mail`, `lumen-photos` and `claimdesk`.
+
+**Replays and Start over.** **Start over** clears Leave Word and starts a fresh case with
+a new run number, such as `LW-2026-0147-R2`. References are made from the case, so an
+earlier run's references are refused. Each account site keeps its runs apart by case
+number and has its own **Reset** link.
+
+**Without the AI.** On Carry out, **Send to <site>** opens that site's page with the
+request. Confirm there, then enter its reference back in Leave Word.
+
+**Final report.** As Sam, **Download report** saves `leave-word-report-<case>.txt`, built
+from Leave Word's own record: the case, each wish, what each site confirmed with its
+reference and time, every blocked attempt with its rule, and the full record. It never
+contains trustee codes or a key.
+
 No API keys belong in this folder.
