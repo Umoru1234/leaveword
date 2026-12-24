@@ -62,6 +62,10 @@ export class AssistantMount {
       // message's 90 seconds (Leave Word's own file).
       const { WindowWait } = await import("./window-wait.js");
       WindowWait.install();
+      // A reference an account site's window hands back is recorded at once, even if an
+      // assistant fails after that (Leave Word's own file).
+      const { PartnerReceipts } = await import("./partner-receipts.js");
+      PartnerReceipts.install((origin, reference) => App.page.recordFromSite(origin, reference));
       // Label the chat for the conformance check as soon as the runtime draws it.
       AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.

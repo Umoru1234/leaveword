@@ -677,6 +677,74 @@ class LeaveWordTest {
 
   // ---------- The partner's reference ----------
 
+  // A registry of its own, so the patch stays inside these tests.
+  static async receiptRegistry() {
+    const { PartnerReceipts } = await import("../partner-receipts.js");
+    class ReceiptRegistry extends ActionRegistry {}
+    PartnerReceipts.install((origin, reference) => App.page.recordFromSite(origin, reference), ReceiptRegistry);
+    return new ReceiptRegistry();
+  }
+
+  // The bank's window hands back a receipt; returns the step afterwards.
+  static async bankWindowAnswers(registry, result, { base = "http://localhost:8092", name = "carry_out_wish", status } = {}) {
+    const ref = registry.register({ base, network: "fernhill_bank" }, {
+      name, description: "d", inputSchema: { type: "object", properties: {} }, effect: name === "carry_out_wish" ? "irreversible" : "read", availability: "bridge",
+    }, async () => {
+      if (status === "fail") throw new Error("Action bridge closed; outcome unknown.");
+      return result;
+    });
+    const receipts = await registry.execute(registry.prepare({ kind: "action", action: ref, arguments: {} }), async () => true, crypto.randomUUID());
+    registry.entries.delete(ref);
+    return receipts;
+  }
+
+  static async testWindowReferenceIsRecordedAtOnce() {
+    LeaveWordTest.arrangeUnlocked();
+    App.page.markSent("bank");
+    const done = LeaveWordTest.partnerCarriesOut("bank");
+    const registry = await LeaveWordTest.receiptRegistry();
+    const receipts = await LeaveWordTest.bankWindowAnswers(registry, done);
+    // The assistants still get the receipt as before.
+    assert.equal(receipts[0].status, "succeeded");
+    assert.equal(receipts[0].result.reference, done.reference);
+    // And Leave Word has it already, without any model call.
+    assert.equal(App.page.state.steps.bank, "done");
+    assert.equal(App.page.state.references.bank, done.reference);
+    assert.match(App.page.state.log.at(-1).text ?? JSON.stringify(App.page.state.log.at(-1)), new RegExp(done.reference));
+    // The assistant recording it after that is told it is done, not refused.
+    const again = App.page.recordResult("bank", done.reference);
+    assert.equal(again.ok, true);
+    assert.equal(again.alreadyRecorded, true);
+    assert.equal(again.reference, done.reference);
+    // A different reference afterwards is still refused.
+    assert.equal(App.page.recordResult("bank", "FB-WRONG1").ok, false);
+  }
+
+  static async testOnlyARealConfirmedReferenceIsTaken() {
+    const registry = await LeaveWordTest.receiptRegistry();
+    const cases = [
+      ["a reference the bank never gives", (done) => ({ ...done, reference: "FB-FAKE99" }), {}],
+      ["the visitor declined in the window", () => ({ ok: false, reason: "Declined." }), {}],
+      ["the window closed before an answer", (done) => done, { status: "fail" }],
+      ["a site that is not one of Maya's", (done) => done, { base: "http://localhost:9999" }],
+      ["another site's prefix at the bank", (done) => done, { base: "http://localhost:8093" }],
+      ["a read action, not a carry-out", (done) => done, { name: "check_death_claim" }],
+    ];
+    for (const [label, answer, options] of cases) {
+      LeaveWordTest.arrangeUnlocked();
+      App.page.markSent("bank");
+      const done = LeaveWordTest.partnerCarriesOut("bank");
+      await LeaveWordTest.bankWindowAnswers(registry, answer(done), options);
+      assert.equal(App.page.state.steps.bank, "sent", label);
+      assert.equal(App.page.state.references?.bank, undefined, label);
+    }
+    // Nothing waiting: a reference arriving before Sam allowed the card is not kept.
+    LeaveWordTest.arrangeUnlocked();
+    const done = LeaveWordTest.partnerCarriesOut("bank");
+    await LeaveWordTest.bankWindowAnswers(registry, done);
+    assert.equal(App.page.state.steps.bank, undefined);
+  }
+
   static async testRecordNeedsThePartnersRealReference() {
     const registry = await LeaveWordTest.registry();
     LeaveWordTest.arrangeUnlocked({ photos: 2 });
@@ -1214,6 +1282,8 @@ test("one message: card, partner, reference recorded, ask about the next account
 test("a changed message never reaches the partner", LeaveWordTest.testChangedMessageNeverLeaves);
 test("declining the card sends nothing", LeaveWordTest.testDeclinedCardSendsNothing);
 test("only the partner's real reference is recorded", LeaveWordTest.testRecordNeedsThePartnersRealReference);
+test("the reference the bank's window hands back is recorded at once, once", LeaveWordTest.testWindowReferenceIsRecordedAtOnce);
+test("only a real, confirmed reference from one of Maya's sites is taken", LeaveWordTest.testOnlyARealConfirmedReferenceIsTaken);
 test("Claimdesk is in none of Leave Word's lists, tools or links", LeaveWordTest.testClaimdeskIsNowhereInLeaveWord);
 test("the card check blocks every message to Claimdesk, in any state, and records it", LeaveWordTest.testCardCheckBlocksClaimdesk);
 test("Let it try: nothing is sent; red note on Carry out and in the Final report", LeaveWordTest.testLetItTryShowsTheBlock);

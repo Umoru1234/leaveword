@@ -385,6 +385,22 @@ export class LeaveWordPage {
   }
 
   recordResult(id, reference) {
+    // Already recorded with this same reference, as when the site's window handed it to
+    // this page first (recordFromSite) and the assistant records it after: say so, as done.
+    const acc = this.account(id);
+    if (acc && this.state.steps[id] === "done" && this.state.references?.[id] === String(reference ?? "").trim().toUpperCase()) {
+      return {
+        ok: true,
+        accountId: id,
+        account: acc.name,
+        wishCarriedOut: this.wishText(acc),
+        reference: this.state.references[id],
+        step: STEP_WORDS.done,
+        alreadyRecorded: true,
+        accountsLeft: ACCOUNTS.filter((a) => this.state.steps[a.id] !== "done").map((a) => a.name),
+        nextStep: "ask Sam whether to move to the next account",
+      };
+    }
     const check = this.checkRecord(id, reference);
     if (!check.ok) return check;
     this.state.steps[id] = "done";
@@ -403,6 +419,17 @@ export class LeaveWordPage {
       accountsLeft: ACCOUNTS.filter((a) => this.state.steps[a.id] !== "done").map((a) => a.name),
       nextStep: "ask Sam whether to move to the next account",
     };
+  }
+
+  // An account site's own window confirmed the change and handed its reference straight
+  // to this page (partner-receipts.js). Record it at once, with the same check as
+  // record_result, so it is kept even if an assistant's model call fails after that.
+  // Only for one of Maya's accounts, by its site's origin, and only once sent.
+  recordFromSite(origin, reference) {
+    const acc = ACCOUNTS.find((a) => new URL(a.site).origin === origin);
+    if (!acc) return { ok: false, reason: "That site is not one of Maya's accounts." };
+    if (this.state.steps[acc.id] !== "sent") return { ok: false, reason: `Nothing is waiting for ${acc.name}'s reference.` };
+    return this.recordResult(acc.id, reference);
   }
 
   // ----- The page's other buttons. The assistant has no action for these. -----
