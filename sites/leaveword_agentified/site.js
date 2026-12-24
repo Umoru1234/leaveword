@@ -58,6 +58,10 @@ export class AssistantMount {
     try {
       // Before boot, so every model call goes through it.
       ModelFallback.install(window);
+      // Before boot too: Sam's time in an account site's window doesn't count toward a
+      // message's 90 seconds (Leave Word's own file).
+      const { WindowWait } = await import("./window-wait.js");
+      WindowWait.install();
       // Label the chat for the conformance check as soon as the runtime draws it.
       AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.
