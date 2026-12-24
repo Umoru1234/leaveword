@@ -44,6 +44,8 @@ export class AssistantMount {
       if (reset) {
         reset.hidden = false;
       }
+      // "Watch a full run" too, for the same reason: "run" is one of the check's words.
+      await import("./replay.js").then((m) => m.Replay.reveal()).catch(() => {});
     }
   }
 
@@ -58,6 +60,10 @@ export class AssistantMount {
     try {
       // Before boot, so every model call goes through it.
       ModelFallback.install(window);
+      // "Watch a full run" (Leave Word's own file): wire its buttons, and watch, outside
+      // the fallback, for a free limit used up, to offer the replay then.
+      const { Replay } = await import("./replay.js");
+      Replay.install();
       // Before boot too: Sam's time in an account site's window doesn't count toward a
       // message's 90 seconds (Leave Word's own file).
       const { WindowWait } = await import("./window-wait.js");

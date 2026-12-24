@@ -207,3 +207,45 @@ body { padding-bottom: 160px; }
 /* The one line that says the site is fictional. */
 .fiction { display: block; margin-bottom: .5rem; color: var(--ink-soft); font-size: 13px; }
 
+
+/* ---------- Replay ("Watch a full run", replay.js): no AI, marked as a replay ---------- */
+.replay {
+  max-width: 60rem; margin: 0 auto; padding: 3rem 2rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.replay h2 { margin-top: 0; }
+.replay p { font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.replay .actions { margin-top: 1rem; }
+.replay-label {
+  border-left: 3px solid var(--ink-soft); background: var(--wash);
+  padding: .75rem 1rem; border-radius: 0 var(--radius) var(--radius) 0;
+}
+.replay-log {
+  margin-top: 1.5rem; padding: 1rem; border: 1px dashed var(--ink-soft); border-radius: var(--radius);
+  max-height: 32rem; overflow-y: auto; background: var(--paper);
+}
+.replay-log::before {
+  content: "Replay: no AI. The assistant's words below are pre-written.";
+  display: block; margin-bottom: .75rem; font: 13px system-ui, sans-serif; color: var(--ink-soft);
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.replay-line { margin: 0 0 .9rem; }
+.replay-line p { margin: .15rem 0 0; }
+.replay-who { font: 12px system-ui, sans-serif; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; }
+.replay-assistant { padding-left: .75rem; border-left: 3px solid var(--line); }
+.replay-site { padding-left: .75rem; border-left: 3px solid var(--accent); }
+.replay-blocked { padding: .5rem .75rem; border-left: 3px solid #a12a2a; background: #fbeeee; color: #a12a2a; }
+.replay-blocked .replay-who { color: #a12a2a; }
+.replay-card { border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; }
+.replay-line blockquote {
+  margin: .5rem 0; padding-left: .75rem; border-left: 3px solid var(--line);
+  font: 14px/1.5 ui-monospace, Consolas, monospace; color: var(--ink);
+}
+.replay-card .actions { margin-top: .75rem; }
+.replay-done { color: var(--accent); }
+.replay-offer {
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  border-left: 3px solid var(--accent); background: var(--accent-wash); padding: .6rem 1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+@media (max-width: 600px) { .replay { padding-left: 1.25rem; padding-right: 1.25rem; } }

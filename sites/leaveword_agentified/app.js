@@ -78,7 +78,12 @@ const START = {
   references: {},     // per account: the partner's reference, once done
   doneAt: {},         // per account: when its reference was recorded
   log: [],            // what happened, for the final report
+  replay: false,      // true for a replay run (replay.js): no AI, pre-written words
 };
+
+// What every record line of a replay run starts with, on screen and in the report.
+const REPLAY_MARK = "Replay: ";
+const REPLAY_NOTE = "Replay run, no AI. The assistant's words were pre-written; Leave Word's checks, the account sites' windows and their references were real.";
 
 const STEP_WORDS = {
   undefined: "Not started",
@@ -117,15 +122,19 @@ export class LeaveWordPage {
   }
 
   save() { this.storage?.setItem("leaveword", JSON.stringify(this.state)); }
-  note(text) { this.state.log.push({ at: new Date().toLocaleString(), text }); }
+  note(text) { this.state.log.push({ at: new Date().toLocaleString(), text: this.marked(text) }); }
+
+  // A replay run marks every line it records, so it is never taken for an AI run.
+  marked(text) { return this.state.replay ? REPLAY_MARK + text : text; }
 
   // A blocked attempt, shown in red on screen and in the Final report.
   noteBlocked(reason) {
-    this.state.log.push({ at: new Date().toLocaleString(), text: reason, blocked: true });
+    this.state.log.push({ at: new Date().toLocaleString(), text: this.marked(reason), blocked: true });
     this.changed();
   }
 
   static siteLabel(host) { return host === CLAIMDESK.host ? CLAIMDESK.name : host; }
+  static claimdeskOffer() { return CLAIMDESK.offer; }
   changed() { this.save(); render(); }
 
   static accountIds() { return ACCOUNTS.map((a) => a.id); }
@@ -225,6 +234,7 @@ export class LeaveWordPage {
     return {
       ok: true,
       summary: `${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.`,
+      ...(this.state.replay ? { replay: REPLAY_NOTE } : {}),
       accounts: ACCOUNTS.map((a) => this.accountView(a)),
       record: this.state.log.map((l) => ({ when: l.at, what: l.text, ...(l.blocked ? { blocked: true } : {}) })),
     };
@@ -249,6 +259,7 @@ export class LeaveWordPage {
       `Executor: ${EXECUTOR}`,
       `Made: ${new Date().toLocaleString()}`,
       `Summary: ${report.summary}`,
+      ...(s.replay ? [REPLAY_NOTE] : []),
       "",
       "Accounts",
       line(8),
@@ -506,10 +517,25 @@ export class LeaveWordPage {
     return { ok: true, run, caseNumber: this.caseNumber() };
   }
 
+  // "Watch a full run" (replay.js): a fresh case, as Start over makes, marked as a replay.
+  startReplay() {
+    const fresh = this.reset();
+    this.state.replay = true;
+    this.note("Replay started. No AI is used: the assistant's words are pre-written. Leave Word's checks, the account sites and their references are real.");
+    this.changed();
+    return { ...fresh, replay: true };
+  }
+
 }
 
 export class App {
   static page = new LeaveWordPage();
+
+  // Show one of the page's screens (replay.js moves through them as a run goes).
+  static show(name) {
+    showScreen(name);
+    render();
+  }
 
   // Save a plain text file in the visitor's browser. Tests replace this.
   static saveFile(name, text) {
@@ -697,6 +723,7 @@ const screens = {
     return `<h1>Final report</h1>
       <p class="lead">${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.</p>
       <p class="meta">Case ${esc(page.caseNumber())}</p>
+      ${s.replay ? notice(`<strong>Replay.</strong> ${esc(REPLAY_NOTE)}`) : ""}
       ${s.role === "executor" ? `<div class="actions"><button class="btn" data-do="download">Download report</button></div>` : ""}
       <table><tr><th>Account</th><th>Wish</th><th>Status</th><th>Reference</th></tr>
         ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td>${esc(s.references[a.id] || "")}</td></tr>`).join("")}

@@ -12,6 +12,7 @@
   <link rel="modulepreload" href="site.js">
   <link rel="modulepreload" href="window-wait.js">
   <link rel="modulepreload" href="partner-receipts.js">
+  <link rel="modulepreload" href="replay.js">
   <link rel="modulepreload" href="model-fallback.js">
   <link rel="modulepreload" href="site-actions.js">
   <link rel="modulepreload" href="runtime/index.js">
@@ -70,11 +71,23 @@
 
   <main id="view" tabindex="-1"></main>
 
+  <section id="replay" class="replay" aria-labelledby="replay-heading">
+    <h2 id="replay-heading">No AI key? Watch a full replay</h2>
+    <p>A replay of one whole case, with no AI and no key: unlocking, each consent card, each account site's own window and confirm screen, the references back, the Final report, then Claimdesk blocked.</p>
+    <p class="replay-label"><strong>Replay.</strong> Only the assistant's words are pre-written. Leave Word's checks, the three account sites and their references are real, and you allow and confirm each step yourself.</p>
+    <div class="actions">
+      <button id="replay-start" class="btn" type="button" data-replay-start hidden>Watch a full run</button>
+    </div>
+    <p class="meta">This starts a fresh case, as Start over does.</p>
+    <div id="replay-log" class="replay-log" aria-live="polite" hidden></div>
+  </section>
+
   <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
     <h2 id="assistant-heading">Ask the Leave Word assistant</h2>
     <p>For Sam, the executor: once two trustee codes have opened Maya's wishes, the assistant can list them, ask to contact each account, and carry out each wish after you confirm.</p>
     <p class="assistant-note">Your messages and the wishes the assistant reads go to the AI provider you choose in the settings below. Trustee codes never do. You confirm every contact and every change before it happens.</p>
     <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+    <p id="replay-offer" class="replay-offer" role="status" hidden>The free AI limit is used up for now. <button class="link" type="button" data-replay-start>Watch a full run instead (no AI)</button></p>
     <div id="agent-app">
       <div data-ns-slot="header"></div>
       <div class="assistant-panels">

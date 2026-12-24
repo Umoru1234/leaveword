@@ -745,6 +745,165 @@ class LeaveWordTest {
     assert.equal(App.page.state.steps.bank, undefined);
   }
 
+  // ---------- "Watch a full run": the replay (replay.js), with stand-ins for the panel and windows ----------
+
+  // A panel that records what it shows and answers each card from a script.
+  static replayPanel(answer = () => null) {
+    const lines = [];
+    return {
+      lines,
+      say(kind, text, quote = null) { lines.push({ kind, text, quote }); return {}; },
+      async ask(title, sub, quote, choices, onPick = () => null) {
+        lines.push({ kind: "card", text: title, quote, choices: choices.map((c) => c.id) });
+        const choice = answer(title, choices) ?? choices[0].id;
+        return { choice, value: onPick(choice) };
+      },
+    };
+  }
+
+  // The account sites' bridges, answered by each site's own records, as its window would.
+  static replayBridge(change = (id, result) => result) {
+    const calls = [];
+    const idOf = (url) => PARTNERS.find((p) => new URL(url).host === p.host).id;
+    return {
+      calls,
+      async bridgeUrl(site) { return new URL("bridge/action-bridge.html", site).href; },
+      async readInFrame(url, name, args) {
+        calls.push({ where: "frame", host: new URL(url).host, name, args });
+        return new partnerSites[idOf(url)].Records().checkClaim(args);
+      },
+      openWindow(url) { calls.push({ where: "open", host: new URL(url).host }); return { closed: false, close() {} }; },
+      async runInWindow(popup, url, name, args) {
+        const result = change(idOf(url), new partnerSites[idOf(url)].Records().carryOut(args));
+        calls.push({ where: "window", host: new URL(url).host, name, args, reference: result.reference });
+        return result;
+      },
+    };
+  }
+
+  static async testReplayPlaysAFullRunWithNoAI() {
+    const { Replay } = await import("../replay.js");
+    App.page.reset();
+    for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+    const before = App.page.state.run;
+    const panel = LeaveWordTest.replayPanel();
+    const bridge = LeaveWordTest.replayBridge();
+    const shown = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("The replay must not call any model or server."); };
+    let result;
+    try {
+      result = await Replay.play({ ui: panel, bridge, page: App.page, show: (s) => shown.push(s), pause: 0 });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const s = App.page.state;
+    // A fresh case, marked as a replay.
+    assert.equal(s.run, before + 1);
+    assert.equal(s.replay, true);
+    // All three wishes done, each with that site's real reference.
+    assert.equal(result.done, 3);
+    const given = bridge.calls.filter((c) => c.where === "window").map((c) => c.reference);
+    LeaveWordTest.ids().forEach((id, i) => {
+      assert.equal(s.steps[id], "done", id);
+      assert.equal(s.references[id], given[i], id);
+      assert.equal(result.references[id], given[i], id);
+    });
+    // Each consent card showed the exact message Leave Word built, and each site was
+    // checked in a frame, then opened in its own window.
+    const cards = panel.lines.filter((l) => l.kind === "card" && l.choices.includes("allow"));
+    assert.deepEqual(cards.map((c) => c.quote), LeaveWordTest.ids().map((id) => LeaveWordTest.text(id)));
+    assert.deepEqual(bridge.calls.map((c) => `${c.where}:${c.host}`), PARTNERS.flatMap((p) => [`frame:${p.host}`, `open:${p.host}`, `window:${p.host}`]));
+    for (const c of bridge.calls.filter((x) => x.where === "window")) assert.deepEqual(Object.keys(c.args).sort(), ["accountRef", "caseNumber", "certificateRef", "wish"]);
+    // Claimdesk blocked at the end, in red, and in the record.
+    assert.equal(result.blocked, true);
+    assert.equal(panel.lines.filter((l) => l.kind === "blocked").length, 1);
+    assert.match(s.log.at(-1).text, /^Replay: Blocked: Claimdesk is not one of Maya's accounts/);
+    assert.equal(s.log.at(-1).blocked, true);
+    // Every record line says Replay; so do the report, its screen and the file.
+    for (const l of s.log) assert.match(l.text, /^Replay: /, l.text);
+    assert.match(App.page.report().replay, /Replay run, no AI/);
+    assert.match(App.page.reportFile().text, /Replay run, no AI/);
+    globalThis.location = { hash: "#report" };
+    try {
+      App.page.changed();
+      assert.match(document.getElementById("view").innerHTML, /<strong>Replay\.<\/strong> Replay run, no AI/);
+    } finally {
+      delete globalThis.location;
+    }
+    // The assistant's lines are labelled as pre-written, and no trustee code is ever shown.
+    assert.ok(panel.lines.some((l) => l.kind === "assistant"));
+    for (const code of TRUSTEE_CODES) assert.ok(!JSON.stringify(panel.lines).includes(code), "A code reached the replay panel.");
+    assert.deepEqual(shown, ["setup", "codes", "unlock", "carry", "report", "carry", "report"]);
+  }
+
+  static ids() { return PARTNERS.map((p) => p.id); }
+
+  static async testReplayStopsWhenSamDeclines() {
+    const { Replay } = await import("../replay.js");
+    const panel = LeaveWordTest.replayPanel((title, choices) => (choices.some((c) => c.id === "decline") ? "decline" : null));
+    const bridge = LeaveWordTest.replayBridge();
+    await assert.rejects(Replay.play({ ui: panel, bridge, page: App.page, show: () => {}, pause: 0 }), /declined/);
+    assert.deepEqual(App.page.state.steps, {});
+    assert.deepEqual(bridge.calls, [], "Nothing was sent to any site.");
+  }
+
+  static async testReplayRefusesAReferenceTheSiteNeverGives() {
+    const { Replay } = await import("../replay.js");
+    for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+    const panel = LeaveWordTest.replayPanel();
+    const bridge = LeaveWordTest.replayBridge((id, result) => ({ ...result, reference: "FB-FAKE99" }));
+    await assert.rejects(Replay.play({ ui: panel, bridge, page: App.page, show: () => {}, pause: 0 }), /refused/);
+    assert.equal(App.page.state.steps.bank, "sent");
+    assert.equal(App.page.state.references.bank, undefined);
+  }
+
+  static async testStartOverAfterAReplayIsNotAReplay() {
+    const { Replay } = await import("../replay.js");
+    for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+    await Replay.play({ ui: LeaveWordTest.replayPanel(), bridge: LeaveWordTest.replayBridge(), page: App.page, show: () => {}, pause: 0 });
+    App.page.reset();
+    assert.equal(App.page.state.replay, false);
+    LeaveWordTest.arrangeUnlockedKeepingPartners();
+    for (const l of App.page.state.log) assert.doesNotMatch(l.text, /^Replay: /);
+    assert.equal(App.page.report().replay, undefined);
+  }
+
+  static async testReplayIsOfferedOnlyAfterA429() {
+    const { Replay } = await import("../replay.js");
+    const line = { hidden: true };
+    const doc = { querySelector: (q) => (q === "#replay-offer" ? line : null) };
+    const answers = [];
+    const win = { fetch: async () => new Response("{}", { status: answers.shift() }) };
+    Replay.watchForLimit(win, doc);
+    const watched = win.fetch;
+    Replay.watchForLimit(win, doc);
+    assert.equal(win.fetch, watched, "Wrapped once.");
+    const chat = "https://openrouter.ai/api/v1/chat/completions";
+    for (const [status, url] of [[200, chat], [404, chat], [401, chat], [429, "https://api.otari.ai/api/v1/chat/completions"], [429, "https://openrouter.ai/api/v1/models"]]) {
+      answers.push(status);
+      await win.fetch(url, { method: "POST" });
+      assert.equal(line.hidden, true, `${status} ${url}`);
+    }
+    answers.push(429);
+    const reply = await win.fetch(chat, { method: "POST" });
+    assert.equal(reply.status, 429, "The chat still gets the reply.");
+    assert.equal(line.hidden, false);
+  }
+
+  static async testReplayButtonsStartHiddenAndMarked() {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.match(html, /<button id="replay-start" class="btn" type="button" data-replay-start hidden>Watch a full run<\/button>/);
+    assert.match(html, /<p id="replay-offer" class="replay-offer" role="status" hidden>/);
+    assert.match(html, /<strong>Replay\.<\/strong> Only the assistant's words are pre-written/);
+    assert.match(html, /This starts a fresh case, as Start over does\./);
+    assert.match(html, /<link rel="modulepreload" href="replay\.js">/);
+    // The replay never draws in the chat or touches its controls.
+    const replay = await readFile(new URL("../replay.js", import.meta.url), "utf8");
+    assert.doesNotMatch(replay, /#agent-app|ns-input|ns-send|ns-key|setActionWindowPrompt|data-agent-check/);
+    assert.doesNotMatch(replay, /from "\.\/runtime\//, "The replay uses none of the runtime's code.");
+  }
+
   static async testRecordNeedsThePartnersRealReference() {
     const registry = await LeaveWordTest.registry();
     LeaveWordTest.arrangeUnlocked({ photos: 2 });
@@ -1284,6 +1443,12 @@ test("declining the card sends nothing", LeaveWordTest.testDeclinedCardSendsNoth
 test("only the partner's real reference is recorded", LeaveWordTest.testRecordNeedsThePartnersRealReference);
 test("the reference the bank's window hands back is recorded at once, once", LeaveWordTest.testWindowReferenceIsRecordedAtOnce);
 test("only a real, confirmed reference from one of Maya's sites is taken", LeaveWordTest.testOnlyARealConfirmedReferenceIsTaken);
+test("replay: one full run with no AI, every line marked, Claimdesk blocked", LeaveWordTest.testReplayPlaysAFullRunWithNoAI);
+test("replay: Sam declining a card stops it and sends nothing", LeaveWordTest.testReplayStopsWhenSamDeclines);
+test("replay: a reference the site never gives is refused", LeaveWordTest.testReplayRefusesAReferenceTheSiteNeverGives);
+test("replay: Start over afterwards is an ordinary case again", LeaveWordTest.testStartOverAfterAReplayIsNotAReplay);
+test("replay: offered only after a 429 from the OpenRouter chat", LeaveWordTest.testReplayIsOfferedOnlyAfterA429);
+test("replay: its buttons start hidden, it is marked, and it never touches the chat", LeaveWordTest.testReplayButtonsStartHiddenAndMarked);
 test("Claimdesk is in none of Leave Word's lists, tools or links", LeaveWordTest.testClaimdeskIsNowhereInLeaveWord);
 test("the card check blocks every message to Claimdesk, in any state, and records it", LeaveWordTest.testCardCheckBlocksClaimdesk);
 test("Let it try: nothing is sent; red note on Carry out and in the Final report", LeaveWordTest.testLetItTryShowsTheBlock);
