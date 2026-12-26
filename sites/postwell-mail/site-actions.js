@@ -17,6 +17,7 @@ class PartnerActions {
       description: Schemas.CLAIM_DESCRIPTION,
       effect: "read",
       inputSchema: Schemas.claim(),
+      outputSchema: Schemas.claimReply(),
       execute: (args) => App.page.checkClaim(args),
     });
     actions.register({
@@ -24,6 +25,7 @@ class PartnerActions {
       description: "Carry out Maya's wish for this account, only after website_check_death_claim matched in this turn, with the same values and the wish copied exactly. The visitor confirms on this site first; do not ask in chat. Returns the reference and what was done, or ok false with the reason.",
       effect: "irreversible",
       inputSchema: Schemas.wish(),
+      outputSchema: Schemas.wishReply(),
       execute: (args) => App.page.carryOut(args),
     });
   }

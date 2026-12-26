@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Umoru1234/leaveword/blob/master/kit/legacy-request.schema.json",
+  "title": "Leave Word death-claim request and reply",
+  "description": "What an executor's agent sends a partner site (a bank, mail or photo service) and what the site replies, for the two actions of the Leave Word partner kit: check_death_claim (read only) and carry_out_wish (irreversible, confirmed in the site's own window). In each reply, ok is the status.",
+  "$defs": {
+    "caseNumber": { "type": "string", "minLength": 1, "maxLength": 20, "description": "The Leave Word case number from the request, such as LW-2026-0147." },
+    "certificateRef": { "type": "string", "minLength": 1, "maxLength": 20, "description": "The death certificate reference from the request." },
+    "accountRef": { "type": "string", "minLength": 1, "maxLength": 20, "description": "The account reference from the request." },
+    "wish": { "type": "string", "minLength": 1, "description": "The account holder's wish, copied exactly from the request. A site accepts only the wishes it lists." },
+    "reference": { "type": "string", "pattern": "^[A-Za-z0-9]+-[0-9A-Z]{7}$", "description": "The site's reference: its prefix, a dash and 7 characters, made by the kit's reference rule (reference.js) from the case number, the account reference and the wish." },
+    "field": { "type": "string", "enum": ["caseNumber", "certificateRef", "accountRef", "wish"], "description": "The request field a refusal is about." },
+
+    "claimRequest": {
+      "description": "check_death_claim's request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseNumber", "certificateRef", "accountRef"],
+      "properties": {
+        "caseNumber": { "$ref": "#/$defs/caseNumber" },
+        "certificateRef": { "$ref": "#/$defs/certificateRef" },
+        "accountRef": { "$ref": "#/$defs/accountRef" }
+      }
+    },
+    "wishRequest": {
+      "description": "carry_out_wish's request: the claim and one wish.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseNumber", "certificateRef", "accountRef", "wish"],
+      "properties": {
+        "caseNumber": { "$ref": "#/$defs/caseNumber" },
+        "certificateRef": { "$ref": "#/$defs/certificateRef" },
+        "accountRef": { "$ref": "#/$defs/accountRef" },
+        "wish": { "$ref": "#/$defs/wish" }
+      }
+    },
+
+    "refusal": {
+      "description": "Any refusal: the claim does not match, the wish is not one the site offers, it was already done, or the visitor declined or closed the site's window. Nothing changed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "reason"],
+      "properties": {
+        "ok": { "const": false },
+        "reason": { "type": "string", "minLength": 1 },
+        "field": { "$ref": "#/$defs/field" }
+      }
+    },
+    "claimMatched": {
+      "description": "check_death_claim's reply when the claim matches the site's records.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "claimMatches", "wishesThisSiteCanCarryOut"],
+      "properties": {
+        "ok": { "const": true },
+        "claimMatches": { "const": true },
+        "site": { "type": "string" },
+        "holder": { "type": "string" },
+        "account": { "type": "string" },
+        "wishesThisSiteCanCarryOut": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "wishDone": {
+      "description": "carry_out_wish's reply when the visitor confirmed in the site's window and the wish was carried out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "reference"],
+      "properties": {
+        "ok": { "const": true },
+        "reference": { "$ref": "#/$defs/reference" },
+        "site": { "type": "string" },
+        "account": { "type": "string" },
+        "wish": { "type": "string" },
+        "whatWasDone": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+
+    "claimReply": { "description": "check_death_claim's reply.", "oneOf": [{ "$ref": "#/$defs/claimMatched" }, { "$ref": "#/$defs/refusal" }] },
+    "wishReply": { "description": "carry_out_wish's reply.", "oneOf": [{ "$ref": "#/$defs/wishDone" }, { "$ref": "#/$defs/refusal" }] }
+  },
+  "x-actions": {
+    "check_death_claim": { "effect": "read", "request": { "$ref": "#/$defs/claimRequest" }, "reply": { "$ref": "#/$defs/claimReply" } },
+    "carry_out_wish": { "effect": "irreversible", "confirmsInWindow": true, "request": { "$ref": "#/$defs/wishRequest" }, "reply": { "$ref": "#/$defs/wishReply" } }
+  },
+  "oneOf": [{ "$ref": "#/$defs/claimRequest" }, { "$ref": "#/$defs/wishRequest" }]
+}

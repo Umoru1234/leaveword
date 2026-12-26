@@ -17,6 +17,9 @@ const MARK = ".built-by-build-partners";
 const COPY = ["app.js", "records.js", "schemas.js", "reference.js", "site-actions.js", "site.js", "model-fallback.js",
   "bridge/bridge-actions.js", "bridge/wish-window.js", "tests/partner.test.mjs"];
 const FILL = ["index.html", "styles.css"];
+// The Leave Word partner kit's shared files, copied into each site's kit/ folder.
+const KIT = path.join(ROOT, "kit");
+const KIT_FILES = ["partner-kit.js", "schemas.js", "reference.js"];
 const STUBS = ["stub_dialog.mjs", "stub_document.mjs", "stub_element.mjs", "stub_option.mjs", "scripted_model.mjs"];
 
 function fill(text, p) {
@@ -89,6 +92,8 @@ for (const p of PARTNERS) {
   writeFileSync(path.join(out, MARK), "This folder is rebuilt by tools/build-partners.mjs.\n");
   cpSync(path.join(SKILL, "runtime"), path.join(out, "runtime"), { recursive: true });
   for (const f of COPY) cpSync(path.join(SRC, f), path.join(out, f));
+  mkdirSync(path.join(out, "kit"), { recursive: true });
+  for (const f of KIT_FILES) cpSync(path.join(KIT, f), path.join(out, "kit", f));
   for (const f of FILL) writeFileSync(path.join(out, f), fill(readFileSync(path.join(SRC, f), "utf8"), p));
   for (const f of STUBS) cpSync(path.join(SKILL, "templates", "tests", f), path.join(out, "tests", f));
   writeFileSync(path.join(out, `${p.network}.hocon`), fill(readFileSync(path.join(SRC, "network.hocon"), "utf8"), p));

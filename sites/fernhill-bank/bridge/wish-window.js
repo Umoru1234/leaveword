@@ -7,7 +7,6 @@
 // It asks for no personal details: everything it needs is in the request.
 import { CONFIG } from "../partner-config.js";
 import { Records } from "../records.js";
-import { Schemas } from "../schemas.js";
 
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -15,20 +14,10 @@ export class WishWindow {
   static CONFIRM_LABEL = "Confirm this change";
   static DECLINE_LABEL = "Don't do this";
 
-  /**
-   * :param callers: The exact origins allowed to make this change. Never "*".
-   */
-  static definition(callers) {
-    return {
-      name: "carry_out_wish",
-      description: `Carry out Maya's wish for this account at ${CONFIG.name}, only after website_check_death_claim matched in this turn, with the same values and the wish copied exactly. A window opens on this site, where the visitor checks it and confirms; do not ask in chat. It returns once they confirm or decline there: with ok true it is done, with the reference and what was done; otherwise ok false with the reason.`,
-      effect: "irreversible",
-      availability: "bridge",
-      callerOrigins: callers,
-      confirmsInWindow: true,
-      inputSchema: Schemas.wish(),
-      execute: WishWindow.start,
-    };
+  // What the agent is told about carry_out_wish. The action itself is defined by the Leave
+  // Word partner kit (kit/partner-kit.js), in bridge/bridge-actions.js.
+  static DESCRIPTION() {
+    return `Carry out Maya's wish for this account at ${CONFIG.name}, only after website_check_death_claim matched in this turn, with the same values and the wish copied exactly. A window opens on this site, where the visitor checks it and confirms; do not ask in chat. It returns once they confirm or decline there: with ok true it is done, with the reference and what was done; otherwise ok false with the reason.`;
   }
 
   // Check the request first. A request the site refuses gets no window, only the reason.

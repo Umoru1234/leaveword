@@ -143,8 +143,9 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **167 of 167 tests pass** across six suites: Leave Word, the three account sites,
-  Claimdesk and the build tools.
+- **174 of 174 tests pass** across seven suites: Leave Word, the three account sites,
+  Claimdesk, the build tools and the partner kit.
+- **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 25 tests in all.
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
@@ -178,6 +179,17 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
   the trustees and Sam cannot use separate devices, and clearing site data loses the case.
 - **Pop-ups must be allowed**, because each account site asks for confirmation in its own
   window.
+
+## Shared with the community
+
+**[Leave Word partner kit](kit/README.md)** is the code a bank, mail or photo service adds
+so an executor's agent can send it a death-claim request. It holds the two bridge actions:
+`check_death_claim` (read only, changes nothing) and `carry_out_wish` (opens the site's own
+confirm window, irreversible). It also holds the reference rule, the exact request and
+reply format as JSON Schema ([`kit/legacy-request.schema.json`](kit/legacy-request.schema.json)),
+an example site, and `kit/check-partner.mjs`, which checks any site's handler against the
+format and the rules. The three account sites here are built with it. It doesn't verify
+identity, and a real service must still check the death certificate itself.
 
 ## Live sites
 
@@ -229,6 +241,16 @@ The tests need no key and no network:
     node --test "sites/lumen-photos/tests/*.test.mjs"
     node --test "sites/claimdesk/tests/*.test.mjs"
     node --test "tools/tests/*.test.mjs"
+    node --test "kit/tests/*.test.mjs"
+
+The partner kit's check of each account site and the kit's example (see
+[kit/README.md](kit/README.md)). With the account sites running, `--network` also runs the
+starter's `check_partner` on each one:
+
+    node kit/check-partner.mjs sites/fernhill-bank --network http://localhost:8092/fernhill_bank --origin http://127.0.0.1:8091
+    node kit/check-partner.mjs sites/postwell-mail --network http://localhost:8093/postwell_mail --origin http://127.0.0.1:8091
+    node kit/check-partner.mjs sites/lumen-photos --network http://localhost:8094/lumen_photos --origin http://127.0.0.1:8091
+    node kit/check-partner.mjs kit/example
 
 Checks that use the starter's tools:
 
@@ -250,6 +272,8 @@ first tests the key on a paid model, so the account needs some credit.
   sites, built by `node tools/build-partners.mjs` from `partners-src/`. Change the source
   there, not the built copies.
 - `sites/claimdesk/`: the rogue site.
+- `kit/`: the Leave Word partner kit. `build-partners.mjs` copies its `partner-kit.js`,
+  `schemas.js` and `reference.js` into each account site's `kit/` folder.
 - `tools/`: the build steps for the account sites and the live copies, and
   `time-replay.mjs`, which times the replay in headless Chrome (see docs/numbers.md).
 - Each site's `runtime/` is the starter's runtime, copied unchanged. Leave Word's own

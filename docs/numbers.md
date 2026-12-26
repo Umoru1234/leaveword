@@ -13,7 +13,9 @@ comparison.
 
 Each line is measured; the sections below say how.
 
-- **167 of 167 tests pass**, in six suites.
+- **174 of 174 tests pass**, in seven suites.
+- **The partner kit's check passes all 3 account sites**, 44 checks each, including the
+  starter's `check_partner`.
 - **All 6 safety rules** are covered by tests, **25 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
@@ -27,8 +29,8 @@ Each line is measured; the sections below say how.
 
 ## Tests
 
-**167 of 167 tests pass, 0 fail**, in six suites (counted after the Agent activity panel
-was added):
+**174 of 174 tests pass, 0 fail**, in seven suites (counted after the partner kit was
+added):
 
 | Suite | Command | Passed |
 | --- | --- | --- |
@@ -38,8 +40,13 @@ was added):
 | Lumen Photos | `node --test "sites/lumen-photos/tests/*.test.mjs"` | 21 / 21 |
 | Claimdesk | `node --test "sites/claimdesk/tests/*.test.mjs"` | 5 / 5 |
 | Build tools | `node --test "tools/tests/*.test.mjs"` | 16 / 16 |
+| Partner kit | `node --test "kit/tests/*.test.mjs"` | 7 / 7 |
 
-The six suites' reported durations add up to 7.5 seconds.
+The seven suites' reported durations add up to 14.7 seconds.
+
+The partner kit's check (`node kit/check-partner.mjs <site> --network <url> --origin
+http://127.0.0.1:8091`) passes each of the three local account sites with 44 of 44
+checks, and the kit's example with 39 checks (1 skipped: the example has no runtime).
 
 The starter's checks listed in the README also pass: `build_network.mjs --check` (exit 0),
 `check_partner.mjs` ("OK"), and the conformance check (`check_site.mjs --local-site` on
