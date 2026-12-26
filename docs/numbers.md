@@ -9,6 +9,22 @@ that change, the live ones after it was deployed. The replays marked "before the
 were measured earlier that day, on the version then deployed, and are kept for
 comparison.
 
+## Video summary
+
+Each line is measured; the sections below say how.
+
+- **163 of 163 tests pass**, in six suites.
+- **All 6 safety rules** are covered by tests, **24 tests** in all.
+- **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
+  into three trustee codes. **992 of 992** single-character typos in a code are caught.
+- **One full replay takes 22.4 seconds** on the live site (median of 10 runs, with the
+  real lock; fastest 18.2 s, slowest 43.2 s), with **10 presses**, each made by a script
+  the moment it appeared. A person reading each card takes longer.
+- **10 of 10** live replays finished. Every one reached **4 sites** and recorded
+  **3 of 3 references**.
+- **Claimdesk blocked in 43 of 43 replays** (20 live, 23 local), and never contacted.
+- **No trustee code** appeared in any replay log.
+
 ## Tests
 
 **163 of 163 tests pass, 0 fail**, in six suites:
