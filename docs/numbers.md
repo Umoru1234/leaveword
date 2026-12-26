@@ -14,7 +14,10 @@ Each line is measured; the sections below say how.
 
 - **174 of 174 tests pass**, in seven suites.
 - **The partner kit's check passes all 3 account sites**, 44 checks each, including the
-  starter's `check_partner`.
+  starter's `check_partner`: locally, and on the live sites, called from the live Leave
+  Word site.
+- **The starter's conformance check passed 3 of 4 runs** on the live site (no key). The
+  one failure was the first run, a few minutes after publishing (see the last section).
 - **All 6 safety rules** are covered by tests, **25 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
