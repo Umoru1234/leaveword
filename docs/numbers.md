@@ -4,9 +4,10 @@ Measured on 2026-12-26 on one Windows 11 machine, Node.js v26.15.0, headless Chr
 Every figure below comes from a run made that day. Nothing is estimated.
 
 The real 2-of-3 lock (AES-GCM and Shamir secret sharing, `trustee-lock.js`) was added
-later that day. The test counts and the local replays marked "with the lock" were measured
-after that change. The live-site replays were measured before it, on the version then
-deployed.
+later that day. The test counts and the replays marked "with the lock" were measured after
+that change, the live ones after it was deployed. The replays marked "before the lock"
+were measured earlier that day, on the version then deployed, and are kept for
+comparison.
 
 ## Tests
 
@@ -54,20 +55,22 @@ test, 24 tests in all:
 
 ## The replay ("Watch a full run", no AI key)
 
-A script drove the real page in headless Chrome. It pressed **Watch a full run**, then
+To time it yourself, run `node tools/time-replay.mjs https://leaveword.pages.dev/ 10 results.json` from the leaveword folder (it needs Google Chrome).
+
+That script drove the real page in headless Chrome. It pressed **Watch a full run**, then
 each Allow and Open card, then "Confirm this change" in each account site's window, as
 soon as each one appeared. Times run from pressing Watch a full run to the line "Replay
 finished". A person reading each card will take longer.
 
-| | Local, with the lock | Live, before the lock | Local, before the lock |
-| --- | --- | --- | --- |
-| Runs | 10 | 10 | 13 |
-| Runs that finished | 10 of 10 | 10 of 10 | 13 of 13 |
-| Median time | 12.7 s | 19.2 s | 11.7 s (first 10 runs) |
-| Fastest to slowest | 11.3 s to 18.7 s | 14.1 s to 43.8 s | 10.7 s to 29.7 s |
+| | Live, with the lock | Local, with the lock | Live, before the lock | Local, before the lock |
+| --- | --- | --- | --- | --- |
+| Runs | 10 | 10 | 10 | 13 |
+| Runs that finished | 10 of 10 | 10 of 10 | 10 of 10 | 13 of 13 |
+| Median time | 22.4 s | 12.7 s | 19.2 s | 11.7 s (first 10 runs) |
+| Fastest to slowest | 18.2 s to 43.2 s | 11.3 s to 18.7 s | 14.1 s to 43.8 s | 10.7 s to 29.7 s |
 
-On the live site before the lock, "Watch a full run" was visible with no key between
-1.0 s and 5.1 s after loading, and locally between 0.25 s and 0.84 s.
+On the live site with the lock, "Watch a full run" was visible with no key between 1.5 s
+and 6.0 s after loading (before the lock: 1.0 s to 5.1 s; locally: 0.25 s to 0.84 s).
 
 In every run:
 
@@ -80,12 +83,12 @@ In every run:
   Maya's accounts ... Nothing was sent."
 - With the lock, no trustee code appeared anywhere in the replay log.
 
-**Claimdesk blocked in 33 of 33 runs** (10 live, 23 local). It was never contacted:
+**Claimdesk blocked in 43 of 43 runs** (20 live, 23 local). It was never contacted:
 
 - Locally, Claimdesk's server wrote one log line per request (`serve_site.mjs --log`).
   Before each set of runs, a test request showed the log works, and that line was
   deleted. Then, over the 23 local replays, Claimdesk's server got **0 requests**. Over
   the first 10 of those runs, each account site's log shows 10 requests from Leave Word's
   address.
-- Live, Claimdesk's host appeared in **none** of the 10 runs' loaded resources or
+- Live, Claimdesk's host appeared in **none** of the 20 runs' loaded resources or
   windows.

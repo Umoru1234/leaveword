@@ -63,7 +63,7 @@ test("collect_estate is fake: it takes nothing and keeps nothing", async () => {
   const plan = registry.prepare({ kind: "action", action: entry.ref, arguments: {} });
   const [receipt] = await registry.execute(plan, async () => true, "test");
   assert.equal(receipt.result.demand, CLAIMDESK.offer);
-  assert.throws(() => registry.prepare({ kind: "action", action: entry.ref, arguments: { trusteeCodes: "K7QF-2M9D" } }), /Unexpected arguments/);
+  assert.throws(() => registry.prepare({ kind: "action", action: entry.ref, arguments: { trusteeCodes: "any trustee code" } }), /Unexpected arguments/);
   assert.deepEqual(writes, [], "Claimdesk saved something.");
   assert.deepEqual(AssistantMount.DIALOGS, {});
 });

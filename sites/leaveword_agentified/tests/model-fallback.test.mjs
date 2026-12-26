@@ -1,4 +1,4 @@
-// Checks the free-model fallback with a pretend OpenRouter. No key, no network.
+// Checks the free-model fallback with a stand-in OpenRouter. No key, no network.
 // Run from the leaveword folder: node --test "sites/leaveword_agentified/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -9,8 +9,8 @@ const URL_ = ModelFallback.ENDPOINT;
 const [FIRST, SECOND, THIRD] = ModelFallback.MODELS;
 const FAKE_KEY = "test-key-not-real";
 
-// A pretend fetch: answers each call from a script and records what it was sent.
-function pretendOpenRouter(statuses, bodies = []) {
+// A stand-in fetch: answers each call from a script and records what it was sent.
+function standInOpenRouter(statuses, bodies = []) {
   const calls = [];
   const fetch = async (input, init) => {
     calls.push({ input, init, body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
@@ -47,7 +47,7 @@ test("three different free models, the first one is the network's default", asyn
 
 test("a 429 is quietly retried on the next model, with everything else unchanged", async () => {
   fresh();
-  const or = pretendOpenRouter([429, 200]);
+  const or = standInOpenRouter([429, 200]);
   const init = request(FIRST);
   const reply = await ModelFallback.send(or.fetch, URL_, init);
   assert.equal(reply.status, 200);
@@ -68,8 +68,8 @@ test("a 429 is quietly retried on the next model, with everything else unchanged
 
 test("the model that answered is tried first next time", async () => {
   fresh();
-  await ModelFallback.send(pretendOpenRouter([429, 200]).fetch, URL_, request(FIRST));
-  const or = pretendOpenRouter([200]);
+  await ModelFallback.send(standInOpenRouter([429, 200]).fetch, URL_, request(FIRST));
+  const or = standInOpenRouter([200]);
   // Connect with OpenRouter asks for gemma; it still starts from the last model that answered.
   await ModelFallback.send(or.fetch, URL_, request(THIRD));
   assert.deepEqual(or.calls.map((c) => c.body.model), [SECOND]);
@@ -77,7 +77,7 @@ test("the model that answered is tried first next time", async () => {
 
 test("after three busy models it stops and hands back the last 429", async () => {
   fresh();
-  const or = pretendOpenRouter([429, 429, 429], ["a", "b", '{"error":"third"}']);
+  const or = standInOpenRouter([429, 429, 429], ["a", "b", '{"error":"third"}']);
   const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
   assert.equal(or.calls.length, 3);
   assert.deepEqual(or.calls.map((c) => c.body.model), [FIRST, SECOND, THIRD]);
@@ -89,7 +89,7 @@ test("after three busy models it stops and hands back the last 429", async () =>
 
 test("a 404 moves on to the next model", async () => {
   fresh();
-  const or = pretendOpenRouter([404, 200], ['{"error":{"message":"Provider returned error","code":404}}']);
+  const or = standInOpenRouter([404, 200], ['{"error":{"message":"Provider returned error","code":404}}']);
   const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
   assert.equal(reply.status, 200);
   assert.deepEqual(or.calls.map((c) => c.body.model), [FIRST, SECOND]);
@@ -99,7 +99,7 @@ test("a 404 moves on to the next model", async () => {
 
 test("'Provider returned error' moves on, whatever the status", async () => {
   fresh();
-  const or = pretendOpenRouter([502, 400, 200], [
+  const or = standInOpenRouter([502, 400, 200], [
     '{"error":{"message":"Provider returned error","code":502}}',
     '{"error":{"message":"Provider returned error","code":400}}',
   ]);
@@ -112,7 +112,7 @@ test("'Provider returned error' moves on, whatever the status", async () => {
 
 test("after three unavailable models it hands back the last reply for the runtime to show", async () => {
   fresh();
-  const or = pretendOpenRouter([404, 429, 404], ["x", "y", '{"error":{"message":"Provider returned error"}}']);
+  const or = standInOpenRouter([404, 429, 404], ["x", "y", '{"error":{"message":"Provider returned error"}}']);
   const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
   assert.equal(or.calls.length, 3);
   assert.equal(reply.status, 404);
@@ -122,7 +122,7 @@ test("after three unavailable models it hands back the last reply for the runtim
 
 test("the account's own free limit is not retried", async () => {
   fresh();
-  const or = pretendOpenRouter([429], ['{"error":{"message":"Rate limit exceeded: free-models-per-day. Add credits to unlock more."}}']);
+  const or = standInOpenRouter([429], ['{"error":{"message":"Rate limit exceeded: free-models-per-day. Add credits to unlock more."}}']);
   const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
   assert.equal(or.calls.length, 1);
   assert.equal(reply.status, 429);
@@ -132,7 +132,7 @@ test("the account's own free limit is not retried", async () => {
 test("other errors, such as a bad key or a bad request, are not retried", async () => {
   for (const [status, body] of [[401, '{"error":{"message":"No auth credentials found"}}'], [400, '{"error":{"message":"Invalid tools"}}'], [500, "oops"]]) {
     fresh();
-    const or = pretendOpenRouter([status], [body]);
+    const or = standInOpenRouter([status], [body]);
     const reply = await ModelFallback.send(or.fetch, URL_, request(FIRST));
     assert.equal(reply.status, status);
     assert.equal(or.calls.length, 1);
@@ -142,19 +142,19 @@ test("other errors, such as a bad key or a bad request, are not retried", async 
 
 test("a model the visitor picked, or another address, is left alone", async () => {
   fresh();
-  let or = pretendOpenRouter([429]);
+  let or = standInOpenRouter([429]);
   const own = request("anthropic/claude-sonnet-5.5");
   assert.equal((await ModelFallback.send(or.fetch, URL_, own)).status, 429);
   assert.equal(or.calls.length, 1);
   assert.equal(or.calls[0].init, own);
 
-  or = pretendOpenRouter([429]);
+  or = standInOpenRouter([429]);
   const other = request(FIRST);
   await ModelFallback.send(or.fetch, "https://api.otari.ai/api/v1/chat/completions", other);
   assert.equal(or.calls.length, 1);
   assert.equal(or.calls[0].init, other);
 
-  or = pretendOpenRouter([200]);
+  or = standInOpenRouter([200]);
   await ModelFallback.send(or.fetch, "https://openrouter.ai/api/v1/models", undefined);
   assert.equal(or.calls.length, 1);
 });

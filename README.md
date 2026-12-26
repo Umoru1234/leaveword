@@ -141,11 +141,11 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.
-- **Claimdesk blocked in 33 of 33 replays** (10 on the live site, 23 locally). Its local
+- **Claimdesk blocked in 43 of 43 replays** (20 on the live site, 23 locally). Its local
   server got **0 requests**.
-- **One full replay takes 12.7 seconds** locally with the real lock (median of 10), and
-  took 19.2 seconds on the live site before it (median of 10). Its **10 presses** were
-  made by a script the moment each appeared; a person reading each card takes longer.
+- **One full replay takes 22.4 seconds** on the live site (median of 10, with the real
+  lock), timed with `tools/time-replay.mjs`. Its **10 presses** were made by the script
+  the moment each appeared; a person reading each card takes longer.
 
 ## Limits
 
@@ -237,13 +237,13 @@ first tests the key on a paid model, so the account needs some credit.
 
 **Folders**
 
-- `sites/leaveword/`: the plain site, without the assistant.
 - `sites/leaveword_agentified/`: Leave Word with its assistant.
 - `sites/fernhill-bank/`, `sites/postwell-mail/`, `sites/lumen-photos/`: the three account
   sites, built by `node tools/build-partners.mjs` from `partners-src/`. Change the source
   there, not the built copies.
 - `sites/claimdesk/`: the rogue site.
-- `tools/`: the build steps for the account sites and the live copies.
+- `tools/`: the build steps for the account sites and the live copies, and
+  `time-replay.mjs`, which times the replay in headless Chrome (see docs/numbers.md).
 - Each site's `runtime/` is the starter's runtime, copied unchanged. Leave Word's own
   additions are separate files next to it (`model-fallback.js`, `window-wait.js`,
   `partner-receipts.js`, `replay.js`, `trustee-lock.js`).
