@@ -209,6 +209,18 @@ body { padding-bottom: 160px; }
 
 
 /* ---------- Replay ("Watch a full run", replay.js): no AI, marked as a replay ---------- */
+.quick {
+  max-width: 60rem; margin: 1rem auto 0; padding: 1rem 1.25rem;
+  border-left: 3px solid var(--accent); background: var(--accent-wash);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.quick h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+.quick ol { margin: 0 0 .5rem; padding-left: 1.25rem; }
+.quick li { margin-bottom: .35rem; }
+.quick p { margin: 0; }
+@media (max-width: 64rem) { .quick { margin-left: 1rem; margin-right: 1rem; } }
+
 .replay {
   max-width: 60rem; margin: 0 auto; padding: 3rem 2rem 1rem;
   border-top: 1px solid var(--line);

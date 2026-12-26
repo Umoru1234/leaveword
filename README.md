@@ -11,7 +11,21 @@ message and confirms every change.
 Built for the Open Agentic Web Challenge. Maya (the owner), Sam (her executor), the three
 trustees and the three account sites are fictional examples.
 
-## Try it in 2 minutes
+> **Try it in 1 minute**
+>
+> 1. Open https://leaveword.pages.dev/ and allow pop-ups for it.
+> 2. **No key needed:** scroll down and press **Watch a full run**. Press Allow on each
+>    card and Open for each account site, then "Confirm this change" in that site's own
+>    window.
+> 3. **With the real AI:** paste an OpenRouter key in **⚙ AI model settings** at the
+>    bottom, then follow [Step by step](#step-by-step) below.
+>
+> **What you should see:** Fernhill Bank, Postwell Mail and Lumen Photos each check the
+> claim, ask you to confirm in their own window, and send back a reference that Leave
+> Word records. The Final report lists all three. Then Claimdesk, a rogue site, asks for
+> everything and is blocked in red, and nothing is sent to it.
+
+## Step by step
 
 **With your own OpenRouter key**
 
@@ -102,6 +116,44 @@ These are enforced by Leave Word's code, whatever the AI says or does:
   anything the assistant reads, and never in the downloaded report.
 - **Real references only.** A reference is recorded only if it is the one that site
   gives for this exact request.
+
+## By the numbers
+
+Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
+
+- **157 of 157 tests pass** across six suites: Leave Word, the three account sites,
+  Claimdesk and the build tools.
+- **All 6 safety rules** above are covered by tests, 19 tests in all.
+- **4 sites reached** in every replay: Leave Word and its 3 account sites, with
+  **3 of 3 references** recorded each time.
+- **Claimdesk blocked in 23 of 23 replays** (10 on the live site, 13 locally). Its local
+  server got **0 requests**.
+- **One full replay takes 19.2 seconds** (median of 10 on the live site), with its
+  **10 presses** made by a script the moment each appears. A person reading each card
+  takes longer.
+
+## Limits
+
+- **Fictional partner sites.** Fernhill Bank, Postwell Mail and Lumen Photos are made for
+  this project. No real bank, mail or photo service is contacted.
+- **A demo, not a legal service.** It gives no legal advice and is not a will. No death
+  is verified: each account site matches the certificate reference against one fixed
+  value it has on file.
+- **One fixed case.** Maya, her three accounts and the wishes to pick from are built in.
+  You cannot add your own accounts.
+- **Free AI models with a daily limit.** When OpenRouter's free limit runs out, the AI run
+  stops until the next day (or you use a paid key), and the page offers the replay.
+- **No sign-in.** "Playing as" lets anyone act as Maya, a trustee or Sam. "Sam only" means
+  the Sam role on this page, not a verified person.
+- **The codes are not real locking.** The trustee codes are fixed values in the page's
+  code, and the wishes are not encrypted. The 2-of-3 rule is a check in the code, not
+  cryptography.
+- **References are not signed.** They are a hash of the case, account and wish that
+  anyone with the code can compute. A real service would sign its receipts.
+- **Saved in one browser.** Everything is kept in this browser's local storage. Maya,
+  the trustees and Sam cannot use separate devices, and clearing site data loses the case.
+- **Pop-ups must be allowed**, because each account site asks for confirmation in its own
+  window.
 
 ## Live sites
 
