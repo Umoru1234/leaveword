@@ -390,12 +390,12 @@ export class Replay {
 
     // 1. Setup and codes: the same methods the page's buttons call.
     show("setup");
-    must(page.setRole("owner"), "Playing as Maya");
+    must(page.setRole("owner"), "Viewing as Maya");
     must(await page.seal(), "Locking the wishes");
     ui.say("page", "Maya locks her wishes: they are encrypted with a new key, and the key is split into three trustee codes made for this case. Any two open the wishes; one alone cannot.");
     await wait();
     show("codes");
-    must(page.setRole("trustee"), "Playing as a trustee");
+    must(page.setRole("trustee"), "Viewing as a trustee");
     for (const i of Replay.TRUSTEES) {
       must(page.pickTrustee(i), "Choosing a trustee");
       must(page.giveCode(), "Giving a code");
@@ -403,7 +403,7 @@ export class Replay {
     ui.say("page", "Two trustees, Priya Shah and Tom Reyes, give Sam their codes.");
     await wait();
     show("unlock");
-    must(page.setRole("executor"), "Playing as Sam");
+    must(page.setRole("executor"), "Viewing as Sam");
     must(await page.unlock(), "Opening the wishes");
     ui.say("page", "Sam enters the two codes and opens Maya's wishes. The assistant never sees a code.");
     await wait();
@@ -430,6 +430,7 @@ export class Replay {
         { id: "decline", label: "Decline", ghost: true },
       ]);
       if (consent.choice !== "allow") {
+        page.consentDeclined(id);
         ui.say("sam", `Declined. Nothing was sent to ${acc.name}.`);
         throw new Error("Sam declined, so the replay ends here.");
       }
@@ -466,6 +467,7 @@ export class Replay {
       ui.say("page", `Waiting for you to confirm in the ${acc.name} window.`);
       const result = await bridge.runInWindow(popup, url, "carry_out_wish", prepared.sends);
       if (!result?.ok || typeof result.reference !== "string") {
+        page.siteDeclined(new URL(acc.site).origin);
         ui.say("site", `${acc.name} did not carry it out: ${result?.reason || "declined"}.`);
         throw new Error(`${acc.name} did not carry out the wish.`);
       }

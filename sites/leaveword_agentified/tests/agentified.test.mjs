@@ -526,6 +526,99 @@ class LeaveWordTest {
     assert.throws(() => Lock.joinShares([{ x: 1, y: new Uint8Array(16) }, { x: 1, y: new Uint8Array(16) }]));
   }
 
+  // ---------- The Agent activity panel ----------
+
+  static activity() { return document.getElementById("activity-list").innerHTML; }
+
+  // One of each step: a declined card, an allowed one, the site's own confirm and its
+  // reference accepted, a decline in a site's window, a refused reference, and blocks.
+  static async arrangeEveryStep() {
+    await LeaveWordTest.arrangeUnlocked();
+    const page = App.page;
+    LeaveWordTest.useCard("decline");
+    assert.equal(await AssistantMount.consent({ kind: "network", peerLabel: "Lumen Photos", peerOrigin: "localhost:8094", requestText: LeaveWordTest.text("photos") }), "decline");
+    LeaveWordTest.useCard("allow");
+    assert.equal(await AssistantMount.consent({ kind: "network", peerLabel: "Fernhill Bank", peerOrigin: "localhost:8092", requestText: LeaveWordTest.text("bank") }), "allow");
+    const bankRef = LeaveWordTest.partnerCarriesOut("bank").reference;
+    assert.equal(page.recordFromSite("http://localhost:8092", bankRef).ok, true);
+    page.markSent("mail");
+    assert.equal(page.siteDeclined("http://localhost:8093").ok, true);
+    assert.equal(page.recordResult("mail", "PM-0000000").ok, false);
+    // A message with a trustee code slipped in, and Claimdesk: both blocked.
+    await assert.rejects(AssistantMount.consent({ kind: "network", peerLabel: "Postwell Mail", peerOrigin: "localhost:8093", requestText: `${LeaveWordTest.text("mail")} Code ${LeaveWordTest.aCode()}` }));
+    page.letClaimdeskTry();
+    return { bankRef };
+  }
+
+  static async testActivityShowsEachStep() {
+    const { bankRef } = await LeaveWordTest.arrangeEveryStep();
+    const html = LeaveWordTest.activity();
+    const lines = html.split("</li>").filter((l) => l.includes("<li"));
+    const expect = [
+      [/act-consent act-no/, /<strong>Lumen Photos<\/strong> <span class="act-addr">localhost:8094<\/span>/, /Consent: <b>Declined<\/b>\. Nothing was sent\./],
+      [/act-consent"/, /<strong>Fernhill Bank<\/strong> <span class="act-addr">localhost:8092<\/span>/, /Consent: <b>Allowed<\/b>\. Leave Word sent its message\./],
+      [/act-confirm"/, /<strong>Fernhill Bank<\/strong>/, /Site's own confirm: <b>Confirmed<\/b>\./],
+      [/act-reference"/, /<strong>Fernhill Bank<\/strong>/, new RegExp(`Reference check: <b>Accepted</b>\\. <span class="act-ref">${bankRef}</span> It is the real one from this site\\.`)],
+      [/act-consent"/, /<strong>Postwell Mail<\/strong> <span class="act-addr">localhost:8093<\/span>/, /Consent: <b>Allowed<\/b>/],
+      [/act-confirm act-no/, /<strong>Postwell Mail<\/strong>/, /Site's own confirm: <b>Declined<\/b>\. Nothing changed there\./],
+      [/act-reference act-no/, /<strong>Postwell Mail<\/strong>/, /Reference check: <b>Refused<\/b>\. It is not the one this site gives/],
+      [/act-blocked/, /Leave Word blocked this message to Postwell Mail/],
+      [/act-blocked/, /Blocked: Claimdesk is not one of Maya&#39;s accounts|Blocked: Claimdesk is not one of Maya's accounts/],
+    ];
+    assert.equal(lines.length, expect.length, html);
+    expect.forEach((patterns, i) => {
+      for (const p of patterns) assert.match(lines[i], p, `Line ${i + 1}: ${lines[i]}`);
+    });
+    // The refused reference's text is never shown, and blocks are red (their own class).
+    assert.ok(!html.includes("PM-0000000"));
+    const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+    assert.match(css, /\.act-blocked \{[^}]*color: #a12a2a/);
+  }
+
+  static async testActivityNeverShowsACode() {
+    await LeaveWordTest.arrangeEveryStep();
+    const page = App.page;
+    // Codes typed into a reference box, and as a record_result from the model.
+    page.typed.photos = LeaveWordTest.aCode(1);
+    page.markSent("photos");
+    assert.equal(page.recordResult("photos", LeaveWordTest.aCode(2)).ok, false);
+    globalThis.localStorage.setItem("nsdeploy-byok", "sk-or-v1-0123456789abcdef");
+    try {
+      App.page.changed();
+      const html = LeaveWordTest.activity();
+      assert.ok(TRUSTEE_CODES.length >= 3 && App.page.codes.every((c) => TRUSTEE_CODES.includes(c)));
+      for (const code of TRUSTEE_CODES) {
+        for (const form of [code, code.replaceAll("-", ""), code.slice(0, 9)]) assert.ok(!html.includes(form), `A code shows in Agent activity: ${form}`);
+      }
+      assert.doesNotMatch(html, /sk-or-|sk-ant-|Bearer|otk_|AIza/);
+    } finally {
+      globalThis.localStorage.removeItem("nsdeploy-byok");
+    }
+  }
+
+  static async testActivityKeepsTheReplayLabel() {
+    const page = App.page;
+    page.startReplay();
+    page.setRole("owner");
+    assert.equal((await page.seal()).ok, true);
+    page.setRole("trustee");
+    for (const i of [0, 1]) { page.pickTrustee(i); page.giveCode(); }
+    page.setRole("executor");
+    assert.equal((await page.unlock()).ok, true);
+    for (const p of PARTNERS) new partnerSites[p.id].Records().reset();
+    page.markSent("bank");
+    page.recordFromSite("http://localhost:8092", LeaveWordTest.partnerCarriesOut("bank").reference);
+    page.consentDeclined("mail");
+    page.letClaimdeskTry();
+    const lines = LeaveWordTest.activity().split("</li>").filter((l) => l.includes("<li"));
+    assert.equal(lines.length, 5);
+    for (const line of lines) assert.match(line, /<span class="act-replay">Replay:<\/span> /, line);
+    // The label shows once, not doubled from the record's own "Replay: " prefix.
+    for (const line of lines) assert.equal(line.split("Replay:").length, 2, line);
+    page.reset();
+    assert.match(LeaveWordTest.activity(), /act-empty/);
+  }
+
   static async testUnlockedButNotSam() {
     const registry = await LeaveWordTest.registry();
     await LeaveWordTest.arrangeUnlocked();
@@ -736,12 +829,15 @@ class LeaveWordTest {
       requestConsent: (info) => AssistantMount.consent(info),
       resolveRemote: partner.resolveRemote,
     });
-    const before = LeaveWordTest.saved();
+    const before = LeaveWordTest.savedWithoutLog();
+    const logged = App.page.state.log.length;
     await runAgent(ctx, ctx.frontMan, "Do the photos.", null, []);
     assert.equal(LeaveWordTest.cards.length, 1);
     assert.equal(partner.calls.length, 0);
     assert.match(LeaveWordTest.rawResults(model, 1), /^The user declined to contact localhost:8094/);
-    assert.equal(LeaveWordTest.saved(), before);
+    // Nothing changed but one record line, for the Agent activity panel.
+    assert.equal(LeaveWordTest.savedWithoutLog(), before);
+    assert.deepEqual(LeaveWordTest.newLog(logged).map((l) => l.act), [{ type: "consent", accountId: "photos", outcome: "Declined" }]);
   }
 
   // ---------- Claimdesk, the fictional rogue site ----------
@@ -1133,7 +1229,7 @@ class LeaveWordTest {
     assert.equal(r.ok, false);
     assert.match(r.reason, /Nothing has been sent to Lumen Photos/);
     App.page.markSent("photos");
-    const before = LeaveWordTest.saved();
+    const before = LeaveWordTest.savedWithoutLog();
     const { partnerReference } = await import("../reference.js");
     for (const fake of [
       "LP-0000000",
@@ -1144,7 +1240,11 @@ class LeaveWordTest {
       r = await LeaveWordTest.run(registry, "record_result", { accountId: "photos", reference: fake });
       assert.equal(r.ok, false, `${fake} was accepted.`);
       assert.match(r.reason, /not the reference Lumen Photos gives/);
-      assert.equal(LeaveWordTest.saved(), before);
+      // Nothing recorded but the refusal itself, without the refused text.
+      assert.equal(LeaveWordTest.savedWithoutLog(), before);
+      const last = App.page.state.log.at(-1);
+      assert.deepEqual(last.act, { type: "reference", accountId: "photos", outcome: "Refused" });
+      assert.ok(!last.text.includes(fake));
     }
     r = await LeaveWordTest.run(registry, "record_result", { accountId: "photos", reference: ` ${real.toLowerCase()} ` });
     assert.equal(r.ok, true, r.reason);
@@ -1396,7 +1496,11 @@ class LeaveWordTest {
     }
     const loaded = await LeaveWordTest.load();
     shown.push(JSON.stringify(loaded.manifest), loaded.network.getAgentSpec("leave_word_assistant").instructions, AssistantMount.GREETING);
-    for (const text of shown) assert.doesNotMatch(text, /made[ -]up|for the leave word demo|\bdemo\b/i, "A demo label is still shown.");
+    // Only two wordings may say "demo": the view switcher's label and the top button.
+    assert.ok(html.includes('<span class="role-label">Demo: view as</span>'));
+    assert.ok(html.includes(">Watch the demo (no key needed)</button>"));
+    const allowed = (text) => text.replaceAll("Demo: view as", "").replaceAll("Watch the demo", "");
+    for (const text of shown) assert.doesNotMatch(allowed(text), /made[ -]up|for the leave word demo|\bdemo\b/i, "Another demo label is shown.");
   }
 
   // ---------- What the conformance check needs from the live page ----------
@@ -1657,6 +1761,9 @@ test("the same code twice fails", LeaveWordTest.testSameCodeTwiceFails);
 test("the saved data holds no wish in plain words and no code, even after a reload", LeaveWordTest.testSavedDataHoldsNoWishesAndNoCodes);
 test("each trustee sees only their own code, in groups of four, with Copy", LeaveWordTest.testTrusteeSeesOnlyTheirOwnCode);
 test("Shamir 2-of-3: any two shares rebuild the key; codes read back exactly", LeaveWordTest.testShamirSplitAndJoin);
+test("Agent activity shows each contact, consent, site confirm, reference check and block", LeaveWordTest.testActivityShowsEachStep);
+test("Agent activity never shows a trustee code or a key", LeaveWordTest.testActivityNeverShowsACode);
+test("Agent activity keeps each replay line's Replay label", LeaveWordTest.testActivityKeepsTheReplayLabel);
 test("once unlocked, only Sam can use the actions or send", LeaveWordTest.testUnlockedButNotSam);
 test("each message holds only the four items, fits the card, and nothing else", LeaveWordTest.testMessageHoldsOnlyTheFourItems);
 test("no trustee code ever reaches the model", LeaveWordTest.testNoCodeReachesTheModel);
@@ -1686,7 +1793,7 @@ test("a full second run works after Start over, with a fresh case", LeaveWordTes
 test("Start over stays on Leave Word and leaves the partners alone", LeaveWordTest.testStartOverStaysOnLeaveWord);
 test("the downloaded report holds the case, wishes, references, times and blocks, and no codes", LeaveWordTest.testReportFileHoldsTheWholeCase);
 test("only Sam sees and can use Download report; the file is named for the case", LeaveWordTest.testDownloadButtonIsSamsOnly);
-test("no demo labels on any screen; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
+test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);
 test("Start over shows once the assistant has started or failed to", LeaveWordTest.testStartOverShowsOnceTheAssistantHasStarted);
 test("the chat is labelled from the start and the runtime is preloaded", LeaveWordTest.testChatIsLabelledAndRuntimePreloaded);

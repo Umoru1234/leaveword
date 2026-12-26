@@ -14,9 +14,9 @@ trustees and the three account sites are fictional examples.
 > **Try it in 1 minute**
 >
 > 1. Open https://leaveword.pages.dev/ and allow pop-ups for it.
-> 2. **No key needed:** scroll down and press **Watch a full run**. Press Allow on each
->    card and Open for each account site, then "Confirm this change" in that site's own
->    window.
+> 2. **No key needed:** press **Watch the demo (no key needed)** at the top. Press Allow
+>    on each card and Open for each account site, then "Confirm this change" in that
+>    site's own window. Each step shows in **Agent activity** under the assistant.
 > 3. **With the real AI:** paste an OpenRouter key in **⚙ AI model settings** at the
 >    bottom, then follow [Step by step](#step-by-step) below.
 >
@@ -32,7 +32,7 @@ trustees and the three account sites are fictional examples.
 1. Open https://leaveword.pages.dev/ in its own tab and allow pop-ups for it.
 2. At the bottom, open **⚙ AI model settings**. Choose **Connect with OpenRouter** and
    approve, or paste an OpenRouter key. Then choose **Save and start**.
-3. Set up the case with **Playing as** at the top:
+3. Set up the case with **Demo: view as** at the top:
    - **Maya**: on **1 Setup**, pick a wish for each account, then **Lock my wishes**.
    - **A trustee**: on **2 Trustee codes**, pick Priya Shah and **Give to Sam**, then
      Tom Reyes and **Give to Sam**.
@@ -47,7 +47,8 @@ chat says so and offers the replay below.
 
 **With no key**
 
-Press **Watch a full run** (above the assistant). It plays one whole case with no AI:
+Press **Watch the demo (no key needed)** at the top of the page, or **Watch a full run**
+above the assistant. It plays one whole case with no AI:
 unlocking, each consent card, each account site's own window and confirm screen, the
 references back, the Final report, then Claimdesk being blocked. Only the assistant's
 words are pre-written. Leave Word's checks, the three account sites and their references
@@ -68,6 +69,13 @@ each publish their own network and manifest. Leave Word's manifest lists only th
 in `allowed_peers`, and its agent has each of them as a tool. Each account site shares
 two actions with Leave Word through its action bridge: `check_death_claim`, which checks
 the claim against that site's own records and changes nothing, and `carry_out_wish`.
+
+**Agent activity.** Under the assistant, a panel shows each step as it happens, in plain
+words: which site was contacted (name and address), Sam's consent (Allowed or Declined),
+the site's own confirm (Confirmed or Declined), the reference that came back and whether
+Leave Word's check accepted it, and every blocked attempt in red. It is drawn from Leave
+Word's own record, not from the assistant's words, and never shows a trustee code or a
+key. In a replay, each line keeps its "Replay:" label.
 
 **Consent cards.** Before Leave Word contacts an account site, the chat shows a card
 with the site's name, its address and the whole message. Nothing is sent until Sam
@@ -135,9 +143,9 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **163 of 163 tests pass** across six suites: Leave Word, the three account sites,
+- **166 of 166 tests pass** across six suites: Leave Word, the three account sites,
   Claimdesk and the build tools.
-- **All 6 safety rules** above are covered by tests, 24 tests in all.
+- **All 6 safety rules** above are covered by tests, 25 tests in all.
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.
@@ -158,7 +166,7 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
   You cannot add your own accounts.
 - **Free AI models with a daily limit.** When OpenRouter's free limit runs out, the AI run
   stops until the next day (or you use a paid key), and the page offers the replay.
-- **No sign-in.** "Playing as" lets anyone act as Maya, a trustee or Sam. "Sam only" means
+- **No sign-in.** "Demo: view as" lets anyone act as Maya, a trustee or Sam. "Sam only" means
   the Sam role on this page, not a verified person.
 - **The encrypted wishes stay in this browser.** A real service would store them for
   Maya. Here they are in local storage, and the codes are shown only on the visit when

@@ -144,7 +144,36 @@ export class LeaveWordPage {
   }
 
   save() { this.storage?.setItem("leaveword", JSON.stringify(this.state)); }
-  note(text) { this.state.log.push({ at: new Date().toLocaleString(), text: this.marked(text) }); }
+  // One line of Leave Word's record. `act`, when given, is what the Agent activity panel
+  // shows for it: {type, accountId, outcome, reference?}, built here from Leave Word's
+  // own checks, never from the AI's words, and never holding a code or a key.
+  note(text, act = null) {
+    this.state.log.push({ at: new Date().toLocaleString(), text: this.marked(text), ...(act ? { act } : {}) });
+  }
+
+  // A line for the Agent activity panel about one account's site.
+  noteActivity(acc, type, outcome, text, extra = {}) {
+    this.note(text, { type, accountId: acc.id, outcome, ...extra });
+  }
+
+  // Sam declined the consent card: nothing was sent to that site.
+  consentDeclined(id) {
+    const acc = this.account(id);
+    if (!acc) return { ok: false, reason: "Unknown account." };
+    this.noteActivity(acc, "consent", "Declined", `Sam declined the card for ${acc.name}. Nothing was sent.`);
+    this.changed();
+    return { ok: true };
+  }
+
+  // The account site's own window said it did not carry the wish out: Sam declined
+  // there, or closed it. Only for one of Maya's accounts that was sent a message.
+  siteDeclined(origin) {
+    const acc = ACCOUNTS.find((a) => new URL(a.site).origin === origin);
+    if (!acc || this.state.steps[acc.id] !== "sent") return { ok: false, reason: "Nothing is waiting for that site." };
+    this.noteActivity(acc, "confirm", "Declined", `${acc.name}'s own window: the change was not confirmed. Nothing changed there.`);
+    this.changed();
+    return { ok: true };
+  }
 
   // A replay run marks every line it records, so it is never taken for an AI run.
   marked(text) { return this.state.replay ? REPLAY_MARK + text : text; }
@@ -224,7 +253,7 @@ export class LeaveWordPage {
   gate() {
     const s = this.state;
     if (s.role !== "executor") {
-      return { ok: false, reason: `Only ${EXECUTOR}, the executor, can do this. Switch to Sam with "Playing as" at the top of the page.` };
+      return { ok: false, reason: `Only ${EXECUTOR}, the executor, can do this. Switch to Sam with "Demo: view as" at the top of the page.` };
     }
     if (!s.sealed) {
       return { ok: false, reason: "Maya has not locked her wishes yet, so there is nothing to carry out." };
@@ -396,7 +425,7 @@ export class LeaveWordPage {
     const acc = this.account(id);
     if (!acc || this.state.steps[id] === "done") return;
     this.state.steps[id] = "sent";
-    this.note(`Sam allowed Leave Word to send ${acc.name} the case, certificate and account references and Maya's wish for it.`);
+    this.noteActivity(acc, "consent", "Allowed", `Sam allowed Leave Word to send ${acc.name} the case, certificate and account references and Maya's wish for it.`);
     this.changed();
   }
 
@@ -444,11 +473,19 @@ export class LeaveWordPage {
       };
     }
     const check = this.checkRecord(id, reference);
-    if (!check.ok) return check;
+    if (!check.ok) {
+      // A reference for a site that was sent the message, but not the one it gives: the
+      // refusal is recorded, without the refused text, which could be anything.
+      if (check.field === "reference" && acc) {
+        this.noteActivity(acc, "reference", "Refused", `Leave Word refused a reference for ${acc.name}: it is not the one ${acc.name} gives for this request.`);
+        this.changed();
+      }
+      return check;
+    }
     this.state.steps[id] = "done";
     this.state.references[id] = check.reference;
     this.state.doneAt = { ...(this.state.doneAt || {}), [id]: new Date().toLocaleString() };
-    this.note(`${check.account} confirmed Maya's wish: ${check.wish} (reference ${check.reference}).`);
+    this.noteActivity(acc, "reference", "Accepted", `${check.account} confirmed Maya's wish: ${check.wish} (reference ${check.reference}).`, { reference: check.reference });
     this.changed();
     showScreen("carry");
     return {
@@ -471,6 +508,8 @@ export class LeaveWordPage {
     const acc = ACCOUNTS.find((a) => new URL(a.site).origin === origin);
     if (!acc) return { ok: false, reason: "That site is not one of Maya's accounts." };
     if (this.state.steps[acc.id] !== "sent") return { ok: false, reason: `Nothing is waiting for ${acc.name}'s reference.` };
+    // The site's own window confirmed the change and handed this reference back.
+    this.noteActivity(acc, "confirm", "Confirmed", `${acc.name}'s own window: Sam confirmed the change there.`);
     return this.recordResult(acc.id, reference);
   }
 
@@ -681,7 +720,7 @@ const screens = {
         <tr><th>5</th><td><strong>Final report.</strong> A plain record of what was done.</td></tr>
       </table>
       ${notice(`This example follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
-        and three trustees. Use <em>Playing as</em> at the top to see each person's view.
+        and three trustees. Use <em>Demo: view as</em> at the top to see each person's view.
         Sam can also use the assistant at the bottom of the page.`, true)}
       <div class="actions"><a class="btn" href="#setup">Open Setup</a></div>`;
   },
@@ -816,9 +855,71 @@ const screens = {
   },
 };
 
+// ---------- The Agent activity panel ----------
+// Each step with an account's site, in plain words, from Leave Word's own record: who was
+// contacted (name and address), Sam's consent, the site's own confirm, the reference and
+// Leave Word's check of it, and every blocked attempt in red. It reads only the record's
+// activity fields and blocked lines, so no trustee code or key can reach it.
+
+const ACTIVITY_WORDS = {
+  consent: { label: "Consent", Allowed: "Leave Word sent its message.", Declined: "Nothing was sent." },
+  confirm: { label: "Site's own confirm", Confirmed: "The change was confirmed on the site.", Declined: "Nothing changed there." },
+  reference: { label: "Reference check", Accepted: "It is the real one from this site.", Refused: "It is not the one this site gives for this request." },
+};
+
+export function activityItems(state) {
+  const items = [];
+  for (const line of state.log || []) {
+    const replay = String(line.text).startsWith(REPLAY_MARK);
+    if (line.blocked) {
+      items.push({ kind: "blocked", at: line.at, replay, text: String(line.text).replace(REPLAY_MARK, "") });
+      continue;
+    }
+    const act = line.act;
+    const words = act && ACTIVITY_WORDS[act.type];
+    const acc = act && ACCOUNTS.find((a) => a.id === act.accountId);
+    if (!words || !acc || !words[act.outcome]) continue;
+    items.push({
+      kind: act.type,
+      at: line.at,
+      replay,
+      site: acc.name,
+      address: new URL(acc.site).host,
+      label: words.label,
+      outcome: act.outcome,
+      good: ["Allowed", "Confirmed", "Accepted"].includes(act.outcome),
+      reference: act.type === "reference" && act.outcome === "Accepted" ? act.reference : null,
+      detail: words[act.outcome],
+    });
+  }
+  return items;
+}
+
+function activityHtml(state) {
+  const items = activityItems(state);
+  if (!items.length) return `<li class="act act-empty">Nothing yet. Each site contacted, each consent, each confirm and each reference check shows here as it happens.</li>`;
+  return items.map((it) => {
+    const mark = it.replay ? `<span class="act-replay">Replay:</span> ` : "";
+    const when = `<span class="act-when">${esc(it.at)}</span>`;
+    if (it.kind === "blocked") return `<li class="act act-blocked">${when}${mark}${esc(it.text)}</li>`;
+    const ref = it.reference ? ` <span class="act-ref">${esc(it.reference)}</span>` : "";
+    return `<li class="act act-${it.kind}${it.good ? "" : " act-no"}">${when}${mark}<strong>${esc(it.site)}</strong> <span class="act-addr">${esc(it.address)}</span><br>
+      ${esc(it.label)}: <b>${esc(it.outcome)}</b>.${ref} ${esc(it.detail)}</li>`;
+  }).join("");
+}
+
+function renderActivity(page) {
+  const list = document.getElementById("activity-list");
+  const html = activityHtml(page.state);
+  if (list.innerHTML === html) return;
+  list.innerHTML = html;
+  list.scrollTop = list.scrollHeight;
+}
+
 function render() {
   const page = App.page;
   if (!page) return; // still starting up
+  renderActivity(page);
   const name = currentScreen();
   const draw = screens[name] || screens.home;
   view.innerHTML = draw(page.state, page);

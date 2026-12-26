@@ -55,7 +55,7 @@
   <header class="top">
     <a class="brand" href="#home">Leave Word</a>
     <div class="role" id="role-switch" role="group" aria-label="Play as">
-      <span class="role-label">Playing as</span>
+      <span class="role-label">Demo: view as</span>
       <button data-role="owner">Maya <small>owner</small></button>
       <button data-role="trustee">A trustee</button>
       <button data-role="executor">Sam <small>executor</small></button>
@@ -64,8 +64,10 @@
 
   <aside class="quick" aria-labelledby="quick-heading">
     <h2 id="quick-heading">Try it in 1 minute</h2>
+    <p class="quick-what">Leave Word lets you decide what happens to each online account after you die. Your executor carries out each wish with an AI assistant that contacts each account's own site, and allows every message and confirms every change.</p>
+    <div class="actions"><button class="btn quick-watch" type="button" data-replay-start>Watch the demo (no key needed)</button></div>
     <ol>
-      <li><strong>No key needed:</strong> scroll down to "No AI key? Watch a full replay" and press <strong>Watch a full run</strong>. Allow pop-ups for this page. Press Allow on each card and Open for each account site, then "Confirm this change" in that site's own window.</li>
+      <li><strong>No key needed:</strong> press <strong>Watch the demo</strong> above and allow pop-ups for this page. Press Allow on each card and Open for each account site, then "Confirm this change" in that site's own window. Each step shows in <strong>Agent activity</strong> under the assistant.</li>
       <li><strong>With the real AI:</strong> open <strong>⚙ AI model settings</strong> at the bottom and paste an OpenRouter key. Lock Maya's wishes on 1 Setup, give Sam two trustee codes on 2, open the wishes as Sam on 3, then ask the assistant "Carry out Maya's wish for Fernhill Bank."</li>
     </ol>
     <p><strong>What you should see:</strong> Fernhill Bank, Postwell Mail and Lumen Photos each check the claim, ask you to confirm in their own window, and send back a reference that Leave Word records. The Final report lists all three. Then Claimdesk, a rogue site, asks for everything and is blocked in red, and nothing is sent to it. In the AI run, press <strong>Let it try</strong> on 4 Carry out to see this.</p>
@@ -104,6 +106,11 @@
         <div data-ns-slot="chat"></div>
         <div data-ns-slot="agents"></div>
       </div>
+      <section id="agent-activity" class="activity" aria-labelledby="activity-heading">
+        <h3 id="activity-heading">Agent activity</h3>
+        <p class="meta">Live, from Leave Word's own record, not from the assistant's words: each site contacted, Sam's consent, the site's own confirm, and Leave Word's check of the reference. Blocked attempts are in red. Trustee codes and keys never show here.</p>
+        <ol id="activity-list" class="activity-list" aria-live="polite"></ol>
+      </section>
       <div data-ns-slot="settings"></div>
     </div>
   </section>

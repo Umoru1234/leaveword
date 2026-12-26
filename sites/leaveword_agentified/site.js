@@ -71,7 +71,11 @@ export class AssistantMount {
       // A reference an account site's window hands back is recorded at once, even if an
       // assistant fails after that (Leave Word's own file).
       const { PartnerReceipts } = await import("./partner-receipts.js");
-      PartnerReceipts.install((origin, reference) => App.page.recordFromSite(origin, reference));
+      PartnerReceipts.install(
+        (origin, reference) => App.page.recordFromSite(origin, reference),
+        undefined,
+        (origin) => App.page.siteDeclined(origin),
+      );
       // Label the chat for the conformance check as soon as the runtime draws it.
       AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.
@@ -232,6 +236,8 @@ export class AssistantMount {
     }
     if (decision === "allow") {
       App.page.markSent(check.accountId);
+    } else {
+      App.page.consentDeclined(check.accountId);
     }
     return decision;
   }

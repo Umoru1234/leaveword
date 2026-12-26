@@ -24,14 +24,16 @@ export class PartnerReceipts {
    *
    * :param record: Called with (site origin, reference); returns Leave Word's result.
    * :param Registry: The registry class to patch; tests pass their own.
+   * :param declined: Called with (site origin) when a carry-out came back not done: Sam
+   *   declined or closed the site's window, or the site refused. For the activity panel.
    */
-  static install(record, Registry = ActionRegistry) {
+  static install(record, Registry = ActionRegistry, declined = () => null) {
     if (Registry.prototype.leaveWordReceipts) return;
     Registry.prototype.leaveWordReceipts = true;
     const execute = Registry.prototype.execute;
     Registry.prototype.execute = async function (plan, confirm, invocationId) {
       const receipts = await execute.call(this, plan, confirm, invocationId);
-      for (const receipt of receipts || []) PartnerReceipts.take(receipt, record);
+      for (const receipt of receipts || []) PartnerReceipts.take(receipt, record, declined);
       return receipts;
     };
   }
@@ -41,17 +43,26 @@ export class PartnerReceipts {
    *
    * :param receipt: A receipt from ActionRegistry.execute.
    * :param record: Called with (site origin, reference).
+   * :param declined: Called with (site origin) when the carry-out was not done.
    * :return: Leave Word's result, or null when the receipt carries no reference.
    */
-  static take(receipt, record) {
+  static take(receipt, record, declined = () => null) {
     const ref = String(receipt?.action || "");
     const result = receipt?.result;
-    if (receipt?.status !== "succeeded" || !ref.endsWith(`#${PartnerReceipts.ACTION}`)) return null;
-    if (!result || result.ok !== true || typeof result.reference !== "string") return null;
+    if (!ref.endsWith(`#${PartnerReceipts.ACTION}`)) return null;
     let origin;
     try {
       origin = new URL(ref).origin;
     } catch {
+      return null;
+    }
+    const confirmed = receipt?.status === "succeeded" && result?.ok === true && typeof result.reference === "string";
+    if (!confirmed) {
+      try {
+        declined(origin);
+      } catch (error) {
+        console.error("Leave Word could not note the account site's answer", error);
+      }
       return null;
     }
     try {

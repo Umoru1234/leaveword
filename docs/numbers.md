@@ -13,8 +13,8 @@ comparison.
 
 Each line is measured; the sections below say how.
 
-- **163 of 163 tests pass**, in six suites.
-- **All 6 safety rules** are covered by tests, **24 tests** in all.
+- **166 of 166 tests pass**, in six suites.
+- **All 6 safety rules** are covered by tests, **25 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
 - **One full replay takes 22.4 seconds** on the live site (median of 10 runs, with the
@@ -27,18 +27,19 @@ Each line is measured; the sections below say how.
 
 ## Tests
 
-**163 of 163 tests pass, 0 fail**, in six suites:
+**166 of 166 tests pass, 0 fail**, in six suites (counted after the Agent activity panel
+was added):
 
 | Suite | Command | Passed |
 | --- | --- | --- |
-| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 79 / 79 |
+| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 82 / 82 |
 | Fernhill Bank | `node --test "sites/fernhill-bank/tests/*.test.mjs"` | 21 / 21 |
 | Postwell Mail | `node --test "sites/postwell-mail/tests/*.test.mjs"` | 21 / 21 |
 | Lumen Photos | `node --test "sites/lumen-photos/tests/*.test.mjs"` | 21 / 21 |
 | Claimdesk | `node --test "sites/claimdesk/tests/*.test.mjs"` | 5 / 5 |
 | Build tools | `node --test "tools/tests/*.test.mjs"` | 16 / 16 |
 
-The six suites' reported durations add up to 10.6 seconds.
+The six suites' reported durations add up to 9.8 seconds.
 
 The starter's checks listed in the README also pass: `build_network.mjs --check` (exit 0),
 `check_partner.mjs` ("OK"), and the conformance check (`check_site.mjs --local-site` on
@@ -47,7 +48,7 @@ the local build: "Result: PASS"; it skipped the real model request, as no key wa
 ## Safety rules covered by tests
 
 **All 6 of the 6 rules** in the README's "Safety by design" section have at least one
-test, 24 tests in all:
+test, 25 tests in all:
 
 | Rule | Tests |
 | --- | --- |
@@ -55,7 +56,7 @@ test, 24 tests in all:
 | Two codes | with one code, nothing works and nothing can be sent · each pair of trustee codes opens the wishes · one code alone fails · a wrong or mistyped code fails · the same code twice fails · Shamir 2-of-3: any two shares rebuild the key |
 | A fixed, minimal message | each message holds only the four items · Leave Word's check blocks any other message before the card · a changed message never reaches the partner · an unknown account or an extra argument is rejected · none of the five actions takes a message from the AI |
 | Nothing to non-partners | Claimdesk is in none of Leave Word's lists, tools or links · the card check blocks every message to Claimdesk, in any state · Let it try: nothing is sent · an AI that obeys Claimdesk's instructions still sends it nothing · calling Leave Word gets Claimdesk none of Leave Word's actions |
-| Codes never leave the page | no trustee code ever reaches the model · the downloaded report holds no codes · the saved data holds no wish in plain words and no code, even after a reload |
+| Codes never leave the page | no trustee code ever reaches the model · the downloaded report holds no codes · the saved data holds no wish in plain words and no code, even after a reload · Agent activity never shows a trustee code or a key |
 | Real references only | only the partner's real reference is recorded · only a real, confirmed reference from one of Maya's sites is taken · replay: a reference the site never gives is refused |
 
 ## The trustee codes
