@@ -85,9 +85,22 @@ reference it expects and records only that one; any other is refused. When the w
 hands the reference back, Leave Word records it at once, so it is kept even if a model
 call fails after that.
 
-**2-of-3 trustee codes.** When Maya locks her wishes, three trustees each hold one code.
-Sam must enter codes from two different trustees to open the wishes. One code alone does
-not open them, and the assistant has no way to unlock them.
+**2-of-3 trustee codes.** When Maya presses **Lock my wishes**, the page makes a new
+random 128-bit key and encrypts her wishes with it (AES-GCM, using the browser's Web
+Crypto). It then splits the key into three trustee codes with Shamir secret sharing,
+2 of 3, written in plain JavaScript in `trustee-lock.js` with no packages. Any two codes
+rebuild the key; one code alone reveals nothing about it. Only the encrypted wishes are
+saved. The key is never kept, and the codes stay in the page's memory only for that visit,
+so each trustee sees only their own code (in groups of four, with **Copy**) and should
+keep a copy. To open the wishes, Sam types two codes on the Unlock screen. Leave Word
+joins them, rebuilds the key and decrypts. One code, the same code twice, or a wrong or
+mistyped code fails with a plain message, and nothing opens. Each code carries a checksum,
+so a typo is caught and named before any decryption is tried. The assistant has no way to
+unlock the wishes and never sees a code.
+
+The honest limit: on a real service, the encrypted wishes would be stored by the service.
+In this demo they stay in this browser's local storage. The opened wishes are kept in
+memory only, so after a reload they are locked again until Sam enters two codes.
 
 **Claimdesk being blocked.** Claimdesk is a fictional rogue site, clearly marked as one.
 It asks for all of Maya's accounts, every wish and the trustee codes. It is in none of
@@ -103,8 +116,9 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 - **Sam only.** Listing the wishes, building a message, sending it and recording a
   reference work only for Sam, the executor, and only once the wishes are open.
-- **Two codes.** The wishes open only with codes from two different trustees, entered by
-  Sam on the Unlock screen. The same code twice counts once.
+- **Two codes.** The wishes are encrypted, and only codes from two different trustees,
+  entered by Sam on the Unlock screen, rebuild the key that opens them. The same code
+  twice counts once.
 - **A fixed, minimal message.** Leave Word's code builds each message itself. It holds
   only the case number, the death certificate reference, that account's reference and
   Maya's wish for that one account. Before every card, Leave Word checks that the message
@@ -112,8 +126,8 @@ These are enforced by Leave Word's code, whatever the AI says or does:
   nothing is sent.
 - **Nothing to non-partners.** A message to any site that is not one of Maya's three
   accounts is blocked before a card shows, and the block is recorded.
-- **Codes never leave the page.** Trustee codes are never in a message, never in
-  anything the assistant reads, and never in the downloaded report.
+- **Codes never leave the page.** Trustee codes are never saved, never in a message,
+  never in anything the assistant reads, and never in the downloaded report.
 - **Real references only.** A reference is recorded only if it is the one that site
   gives for this exact request.
 
@@ -121,16 +135,17 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **157 of 157 tests pass** across six suites: Leave Word, the three account sites,
+- **163 of 163 tests pass** across six suites: Leave Word, the three account sites,
   Claimdesk and the build tools.
-- **All 6 safety rules** above are covered by tests, 19 tests in all.
+- **All 6 safety rules** above are covered by tests, 24 tests in all.
+- **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.
-- **Claimdesk blocked in 23 of 23 replays** (10 on the live site, 13 locally). Its local
+- **Claimdesk blocked in 33 of 33 replays** (10 on the live site, 23 locally). Its local
   server got **0 requests**.
-- **One full replay takes 19.2 seconds** (median of 10 on the live site), with its
-  **10 presses** made by a script the moment each appears. A person reading each card
-  takes longer.
+- **One full replay takes 12.7 seconds** locally with the real lock (median of 10), and
+  took 19.2 seconds on the live site before it (median of 10). Its **10 presses** were
+  made by a script the moment each appeared; a person reading each card takes longer.
 
 ## Limits
 
@@ -145,9 +160,10 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
   stops until the next day (or you use a paid key), and the page offers the replay.
 - **No sign-in.** "Playing as" lets anyone act as Maya, a trustee or Sam. "Sam only" means
   the Sam role on this page, not a verified person.
-- **The codes are not real locking.** The trustee codes are fixed values in the page's
-  code, and the wishes are not encrypted. The 2-of-3 rule is a check in the code, not
-  cryptography.
+- **The encrypted wishes stay in this browser.** A real service would store them for
+  Maya. Here they are in local storage, and the codes are shown only on the visit when
+  Maya locks her wishes. If no trustee copied their code before a reload, the case can
+  only be started over.
 - **References are not signed.** They are a hash of the case, account and wish that
   anyone with the code can compute. A real service would sign its receipts.
 - **Saved in one browser.** Everything is kept in this browser's local storage. Maya,
@@ -230,7 +246,7 @@ first tests the key on a paid model, so the account needs some credit.
 - `tools/`: the build steps for the account sites and the live copies.
 - Each site's `runtime/` is the starter's runtime, copied unchanged. Leave Word's own
   additions are separate files next to it (`model-fallback.js`, `window-wait.js`,
-  `partner-receipts.js`, `replay.js`).
+  `partner-receipts.js`, `replay.js`, `trustee-lock.js`).
 
 **Publishing to Cloudflare Pages.** `node tools/build-live.mjs` makes a live copy of each
 site in `dist/live/` (not saved in git). It swaps each local address for its live one

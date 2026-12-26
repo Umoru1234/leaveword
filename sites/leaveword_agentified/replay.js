@@ -391,8 +391,8 @@ export class Replay {
     // 1. Setup and codes: the same methods the page's buttons call.
     show("setup");
     must(page.setRole("owner"), "Playing as Maya");
-    must(page.seal(), "Locking the wishes");
-    ui.say("page", "Maya locks her wishes. Three trustees each get one code; any two open the wishes.");
+    must(await page.seal(), "Locking the wishes");
+    ui.say("page", "Maya locks her wishes: they are encrypted with a new key, and the key is split into three trustee codes made for this case. Any two open the wishes; one alone cannot.");
     await wait();
     show("codes");
     must(page.setRole("trustee"), "Playing as a trustee");
@@ -404,7 +404,7 @@ export class Replay {
     await wait();
     show("unlock");
     must(page.setRole("executor"), "Playing as Sam");
-    must(page.unlock(), "Opening the wishes");
+    must(await page.unlock(), "Opening the wishes");
     ui.say("page", "Sam enters the two codes and opens Maya's wishes. The assistant never sees a code.");
     await wait();
 

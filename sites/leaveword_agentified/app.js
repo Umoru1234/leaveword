@@ -1,21 +1,22 @@
 // Leave Word, with an assistant. Plain JavaScript, no frameworks.
 import { partnerReference } from "./reference.js";
+import { CODES_NEEDED, lock, open as openLock, tidyCode, wellFormedTrustees } from "./trustee-lock.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
 // methods on App.page, so both follow one set of rules. Every rule lives here, in code:
 // the AI model cannot get round it.
-// Everything is saved in this browser only (localStorage). The codes are pretend:
-// real 2-of-3 locking comes later.
+// Everything is saved in this browser only (localStorage). Once Maya locks her wishes,
+// only their encrypted form is saved (trustee-lock.js). The key is split into the three
+// trustee codes, which are kept in this page's memory only and never saved.
 
 // ---------- Fictional people and accounts ----------
 
 const OWNER = "Maya Lindqvist";
 const EXECUTOR = "Sam Okafor";
-const CODES_NEEDED = 2;
 
 const TRUSTEES = [
-  { name: "Priya Shah", relation: "Maya's sister", code: "K7QF-2M9D" },
-  { name: "Tom Reyes", relation: "old friend", code: "R4XA-8LTC" },
-  { name: "Ines Moreau", relation: "family lawyer", code: "W2HN-5PZE" },
+  { name: "Priya Shah", relation: "Maya's sister" },
+  { name: "Tom Reyes", relation: "old friend" },
+  { name: "Ines Moreau", relation: "family lawyer" },
 ];
 
 // Maya's case, as the fictional registry and each partner site have it on file. Each run
@@ -69,9 +70,9 @@ const SEND_RULE = "Leave Word only sends the message it builds for one of Maya's
 const START = {
   role: "owner",
   trustee: 0,
-  wishes: { bank: 0, mail: 0, photos: 0 },
+  wishes: { bank: 0, mail: 0, photos: 0 }, // Maya's draft; cleared once locked
   sealed: false,
-  entered: ["", ""],
+  locked: null,       // once sealed: the encrypted wishes, {iv, data}. Never a key or code.
   unlocked: false,
   run: 1,             // which run; part of the case number
   steps: {},          // per account: "sent" (Sam allowed sending), then "done"
@@ -107,18 +108,39 @@ function openStorage() {
 export class LeaveWordPage {
   constructor() {
     this.storage = openStorage();
+    this.forget();
     this.state = this.load();
     this.typed = {};    // references Sam is typing on the Carry out screen, not saved
     this.flash = {};    // the latest refusal shown under an account, not saved
   }
 
+  // What lives in this page's memory only, never in localStorage: the three trustee
+  // codes made when Maya locked her wishes, what Sam typed in the two code boxes, and the
+  // wishes once two codes have opened them.
+  forget() {
+    this.codes = null;
+    this.entered = ["", ""];
+    this.opened = null;
+    this.busy = false;
+  }
+
   load() {
+    let state;
     try {
       const saved = JSON.parse(this.storage?.getItem("leaveword") ?? "null");
-      return { ...structuredClone(START), ...(saved || {}) };
+      state = { ...structuredClone(START), ...(saved || {}) };
     } catch {
-      return structuredClone(START);
+      state = structuredClone(START);
     }
+    delete state.entered; // an older version saved the code boxes
+    if (state.sealed && !state.locked?.data) {
+      // Saved by an older version, with no encrypted wishes: nothing can open it.
+      state = { ...structuredClone(START), run: Number(state.run) || 1 };
+    }
+    // The opened wishes were in memory only, so after a reload they are locked again
+    // until Sam enters two codes. What was done so far is kept.
+    if (state.sealed) state.unlocked = false;
+    return state;
   }
 
   save() { this.storage?.setItem("leaveword", JSON.stringify(this.state)); }
@@ -139,22 +161,31 @@ export class LeaveWordPage {
 
   static accountIds() { return ACCOUNTS.map((a) => a.id); }
   account(id) { return ACCOUNTS.find((a) => a.id === id); }
-  wishText(acc) { return acc.options[this.state.wishes[acc.id]]; }
+  // Maya's wish for one account: her draft before locking, then only once opened.
+  wishText(acc) {
+    const wishes = this.state.sealed ? this.opened : this.state.wishes;
+    return wishes ? acc.options[wishes[acc.id]] : "(locked)";
+  }
   who() {
     const s = this.state;
     return s.role === "owner" ? "Maya" : s.role === "executor" ? "Sam" : TRUSTEES[s.trustee].name;
   }
 
-  // Which trustees' codes are in Sam's two boxes. The same code twice counts once.
-  validCodes() {
-    const hits = this.state.entered
-      .map((c) => TRUSTEES.findIndex((t) => t.code === String(c).trim().toUpperCase()))
-      .filter((i) => i >= 0);
-    return [...new Set(hits)];
-  }
+  // Which trustees' codes are in Sam's two boxes and well formed (typed correctly). The
+  // same trustee twice counts once. Whether they open the wishes is known only on unlock.
+  validCodes() { return wellFormedTrustees(this.entered); }
+
+  // Whether Sam has typed anything, so Open can say what is wrong with it.
+  anyTyped() { return this.entered.some((c) => String(c).trim()); }
+
+  // One trustee's code, while this page still holds it (only until a reload).
+  trusteeCode(i) { return this.codes?.[i] ?? null; }
 
   // A code counts as given while it sits in one of Sam's code boxes.
-  isGiven(t) { return this.state.entered.some((c) => String(c).trim().toUpperCase() === t.code); }
+  isGiven(i) {
+    const code = this.trusteeCode(i);
+    return !!code && this.entered.some((c) => tidyCode(c) === tidyCode(code));
+  }
 
   // ----- Reads for the assistant. None of them ever returns a trustee code. -----
 
@@ -463,44 +494,81 @@ export class LeaveWordPage {
     this.state.wishes[id] = index; this.save(); return { ok: true };
   }
 
-  seal() {
+  // "Lock my wishes": encrypt them under a new random key, split the key into three
+  // trustee codes (any two open them), and save only the encrypted wishes.
+  async seal() {
     if (this.state.role !== "owner") return { ok: false, reason: "Only Maya can lock her wishes." };
     if (this.state.sealed) return { ok: false, reason: "The wishes are already locked." };
-    this.state.sealed = true;
-    this.note("Maya locked her wishes. Three trustee codes were given out.");
-    this.changed();
-    return { ok: true };
+    if (this.busy) return { ok: false, reason: "Already locking." };
+    this.busy = true;
+    try {
+      const run = this.state.run;
+      const { locked, codes } = await lock({ ...this.state.wishes });
+      if (this.state.run !== run || this.state.sealed) return { ok: false, reason: "The case changed while locking." };
+      this.state.locked = locked;
+      this.state.wishes = null;
+      this.state.sealed = true;
+      this.codes = codes;
+      this.entered = ["", ""];
+      this.opened = null;
+      this.note("Maya locked her wishes. Three trustee codes were given out.");
+      this.changed();
+      return { ok: true };
+    } finally {
+      this.busy = false;
+    }
   }
 
-  // Sam typing in a code box. No re-render, so the box keeps its cursor.
+  // Sam typing in a code box. Kept in memory only. No re-render, so the box keeps its cursor.
   enterCode(slot, text) {
     if (this.state.role !== "executor" || this.state.unlocked || ![0, 1].includes(slot)) return { ok: false, reason: "Only Sam can enter codes, before the wishes are open." };
-    this.state.entered[slot] = String(text);
-    this.save();
-    return { ok: true, accepted: this.validCodes().length };
+    this.entered[slot] = String(text);
+    delete this.flash.unlock;
+    return { ok: true, accepted: this.validCodes().length, typed: this.anyTyped() };
   }
 
   giveCode() {
-    const t = TRUSTEES[this.state.trustee];
-    const slot = this.state.entered.findIndex((c) => !String(c).trim());
+    const i = this.state.trustee;
+    const t = TRUSTEES[i];
+    const slot = this.entered.findIndex((c) => !String(c).trim());
     if (this.state.role !== "trustee" || !this.state.sealed || this.state.unlocked) return { ok: false, reason: "Nothing to give right now." };
-    if (this.isGiven(t)) return { ok: false, reason: "Already given to Sam." };
+    if (!this.trusteeCode(i)) return { ok: false, reason: "This page no longer holds your code, since codes are never saved. Sam can type it on the Unlock screen." };
+    if (this.isGiven(i)) return { ok: false, reason: "Already given to Sam." };
     if (slot < 0) return { ok: false, reason: "Sam already has two codes." };
-    this.state.entered[slot] = t.code;
+    this.entered[slot] = this.trusteeCode(i);
     this.note(`${t.name} gave their code to Sam.`);
     this.changed();
     return { ok: true };
   }
 
-  unlock() {
+  // "Open the wishes": join the two codes, rebuild the key and decrypt. Any failure
+  // leaves everything locked and says why in plain words.
+  async unlock() {
+    const fail = (reason) => {
+      this.flash.unlock = reason;
+      render();
+      return { ok: false, reason };
+    };
     if (this.state.role !== "executor") return { ok: false, reason: "Only Sam, the executor, can open the wishes." };
     if (!this.state.sealed || this.state.unlocked) return { ok: false, reason: "There is nothing to unlock." };
-    const found = this.validCodes();
-    if (found.length < CODES_NEEDED) return { ok: false, reason: "One code alone can't open the wishes." };
-    this.state.unlocked = true;
-    this.note(`Wishes opened with codes from ${found.map((i) => TRUSTEES[i].name).join(" and ")}.`);
-    this.changed();
-    return { ok: true };
+    if (this.busy) return { ok: false, reason: "Already opening." };
+    this.busy = true;
+    try {
+      const run = this.state.run;
+      const result = await openLock(this.state.locked, this.entered);
+      if (this.state.run !== run || this.state.unlocked) return { ok: false, reason: "The case changed while opening." };
+      if (!result.ok) return fail(result.reason);
+      const wishes = result.data;
+      if (!ACCOUNTS.every((a) => Number.isInteger(wishes?.[a.id]) && a.options[wishes[a.id]])) return fail("These codes don't open Maya's wishes. Check each one with the trustee who gave it.");
+      this.opened = wishes;
+      this.state.unlocked = true;
+      delete this.flash.unlock;
+      this.note(`Wishes opened with codes from ${result.trustees.map((i) => TRUSTEES[i].name).join(" and ")}.`);
+      this.changed();
+      return { ok: true };
+    } finally {
+      this.busy = false;
+    }
   }
 
   // "Start over": clear Leave Word and start a new run, with a new case number.
@@ -508,6 +576,7 @@ export class LeaveWordPage {
   // they never block a new run; each has its own "Reset" link.
   reset() {
     const run = (Number(this.state.run) || 1) + 1;
+    this.forget();
     this.typed = {};
     this.flash = {};
     this.state = { ...structuredClone(START), run };
@@ -555,7 +624,7 @@ export class App {
 const view = document.getElementById("view");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const notice = (text, quiet) => `<div class="notice${quiet ? " quiet" : ""}">${text}</div>`;
-const countLine = (n) => `${n} of 2 codes accepted.${n === 1 ? " One code alone can't open the wishes." : ""}`;
+const countLine = (n) => `${n} of 2 codes typed correctly.${n === 1 ? " One code alone can't open the wishes." : ""}`;
 
 function currentScreen() {
   return (globalThis.location?.hash || "#home").slice(1);
@@ -572,12 +641,27 @@ function blockedNotes(s) {
   return `<section id="blocked-notes">${blocked.map((l) => `<p class="blocked-note" role="alert">${esc(l.text)} <span class="meta">${esc(l.at)}</span></p>`).join("")}</section>`;
 }
 
-function giveControl(page, t) {
+function giveControl(page, i) {
   const s = page.state;
-  if (page.isGiven(t)) return `<div class="row"><span class="tag done">Given to Sam</span></div>`;
+  if (!page.trusteeCode(i)) return "";
+  if (page.isGiven(i)) return `<div class="row"><span class="tag done">Given to Sam</span></div>`;
   if (s.unlocked) return "";
-  if (!s.entered.some((c) => !String(c).trim())) return `<p class="meta">Sam already has two codes.</p>`;
+  if (!page.entered.some((c) => !String(c).trim())) return `<p class="meta">Sam already has two codes.</p>`;
   return `<button class="btn ghost" data-do="give">Give to Sam</button>`;
+}
+
+// One trustee's own code, with a Copy button, or why this page no longer has it.
+function codeCard(page, i) {
+  const code = page.trusteeCode(i);
+  if (!code) {
+    return `<div class="card">${notice("Codes are shown only on the visit when Maya locks her wishes, and are never saved. This page was reloaded since then, so it no longer has your code. If you copied it, Sam can type it on the Unlock screen.", true)}</div>`;
+  }
+  return `<div class="card">
+      <div class="code-box" id="my-code">${esc(code)}</div>
+      <div class="actions"><button class="btn ghost" data-do="copy">Copy code</button> <span class="meta" id="copied" role="status"></span></div>
+      <p>This is your part of Maya's Leave Word key. Keep a copy somewhere safe: Leave Word never saves it. When the time comes, go to the Leave Word site with one other trusted person's code.</p>
+      <p class="meta">When the time comes, give it to ${EXECUTOR} on the Unlock screen.</p>
+    </div>`;
 }
 
 const screens = {
@@ -647,12 +731,8 @@ const screens = {
         <select id="pick" data-do="pick">${TRUSTEES.map((x, i) => `<option value="${i}"${i === s.trustee ? " selected" : ""}>${x.name}</option>`).join("")}</select>
         <h2>Hello, ${t.name}</h2>
         <p>Maya asked you to keep this code safe. You can't read her wishes with it alone.</p>
-        <div class="card">
-          <div class="code-box">${t.code}</div>
-          <p>This is Maya's Leave Word code. When the time comes, go to the Leave Word site with one other trusted person's code.</p>
-          <p class="meta">When the time comes, give it to ${EXECUTOR} on the Unlock screen.</p>
-        </div>
-        ${giveControl(page, t)}`;
+        ${codeCard(page, s.trustee)}
+        ${giveControl(page, s.trustee)}`;
     }
     return `<h1>Trustee codes</h1>${notice(`The codes are held by Maya's three trustees: ${TRUSTEES.map((t) => t.name).join(", ")}.
       Ask any two of them for their codes, then go to Unlock.`, true)}`;
@@ -669,9 +749,10 @@ const screens = {
     return `<h1>Unlock</h1>
       <p class="lead">Enter codes from two different trustees.</p>
       ${[0, 1].map((i) => `<label for="c${i}">Code ${i + 1}</label>
-        <input id="c${i}" class="code" type="text" data-code="${i}" value="${esc(s.entered[i])}" placeholder="XXXX-XXXX" autocomplete="off">`).join("")}
+        <input id="c${i}" class="code" type="text" data-code="${i}" value="${esc(page.entered[i])}" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">`).join("")}
       <p class="meta" id="count">${countLine(n)}</p>
-      <div class="actions"><button class="btn" data-do="unlock"${n < 2 ? " disabled" : ""}>Open the wishes</button></div>
+      ${page.flash.unlock ? `<p class="bad" role="alert">${esc(page.flash.unlock)}</p>` : ""}
+      <div class="actions"><button class="btn" data-do="unlock"${page.anyTyped() ? "" : " disabled"}>Open the wishes</button></div>
       <p class="meta">Codes are typed here by Sam only. The assistant never sees them.</p>
       <p class="meta">Tip: switch to a trustee to see their code, then come back as Sam.</p>`;
   },
@@ -772,7 +853,9 @@ view.addEventListener("input", (e) => {
   const result = App.page.enterCode(Number(t.dataset.code), t.value);
   if (!result.ok) return;
   document.getElementById("count").textContent = countLine(result.accepted);
-  view.querySelector('[data-do="unlock"]').disabled = result.accepted < 2;
+  view.querySelector('[data-do="unlock"]').disabled = !result.typed;
+  // A new code clears the last refusal.
+  view.querySelector(".bad")?.remove?.();
 });
 
 view.addEventListener("click", (e) => {
@@ -792,6 +875,15 @@ view.addEventListener("click", (e) => {
     },
     record: () => page.recordResult(id, page.typed[id]),
     claimdesk: () => page.letClaimdeskTry(),
+    copy: () => {
+      const code = page.state.role === "trustee" ? page.trusteeCode(page.state.trustee) : null;
+      if (!code) return { ok: false };
+      // The screen may have been redrawn by the time the clipboard answers.
+      const said = (text) => { try { document.getElementById("copied").textContent = text; } catch { /* gone */ } };
+      Promise.resolve(globalThis.navigator?.clipboard?.writeText(code))
+        .then(() => said("Copied."), () => said("Couldn't copy. Select the code and copy it by hand."));
+      return { ok: true };
+    },
     download: () => {
       const file = page.reportFile();
       if (file.ok) App.saveFile(file.name, file.text);
@@ -799,11 +891,17 @@ view.addEventListener("click", (e) => {
     },
   }[b.dataset.do];
   if (!run) return;
+  const show = (result) => {
+    if (id) {
+      page.flash[id] = result.ok ? "" : result.reason;
+      render();
+    }
+    return result;
+  };
   const result = run();
-  if (id) {
-    page.flash[id] = result.ok ? "" : result.reason;
-    render();
-  }
+  // Locking and opening use Web Crypto, so they finish a moment later.
+  if (typeof result?.then === "function") return result.then(show);
+  return show(result);
 });
 
 document.getElementById("reset").addEventListener("click", () => App.page.reset());

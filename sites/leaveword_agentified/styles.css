@@ -94,7 +94,9 @@ input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08
 .code-box {
   font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: .12em;
   padding: 1rem 1.25rem; background: var(--wash); border-radius: var(--radius); margin: .5rem 0 1rem;
+  overflow-wrap: anywhere; user-select: all;
 }
+#my-code + .actions { margin: 0 0 1rem; align-items: center; }
 
 .tag { font: 13px system-ui, sans-serif; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); white-space: nowrap; }
 .tag.done { border-color: var(--accent); color: var(--accent); }
