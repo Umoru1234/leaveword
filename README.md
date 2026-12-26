@@ -143,7 +143,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **166 of 166 tests pass** across six suites: Leave Word, the three account sites,
+- **167 of 167 tests pass** across six suites: Leave Word, the three account sites,
   Claimdesk and the build tools.
 - **All 6 safety rules** above are covered by tests, 25 tests in all.
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.

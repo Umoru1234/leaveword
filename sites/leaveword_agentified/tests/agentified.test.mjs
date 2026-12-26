@@ -596,6 +596,22 @@ class LeaveWordTest {
     }
   }
 
+  static async testActivityScrollsToTheNewestLine() {
+    await LeaveWordTest.arrangeUnlocked();
+    const list = document.getElementById("activity-list");
+    // The stub has no layout: give the list a height, as a browser would.
+    let height = 400;
+    Object.defineProperty(list, "scrollHeight", { get: () => height, configurable: true });
+    list.scrollTop = 0;
+    for (const id of ["bank", "mail", "photos"]) {
+      height += 90;
+      App.page.markSent(id); // one new step
+      assert.equal(list.scrollTop, height, `Not at the newest line after ${id}.`);
+      list.scrollTop = 0; // the visitor scrolls up to read; the next step brings it back
+    }
+    delete list.scrollHeight;
+  }
+
   static async testActivityKeepsTheReplayLabel() {
     const page = App.page;
     page.startReplay();
@@ -1764,6 +1780,7 @@ test("Shamir 2-of-3: any two shares rebuild the key; codes read back exactly", L
 test("Agent activity shows each contact, consent, site confirm, reference check and block", LeaveWordTest.testActivityShowsEachStep);
 test("Agent activity never shows a trustee code or a key", LeaveWordTest.testActivityNeverShowsACode);
 test("Agent activity keeps each replay line's Replay label", LeaveWordTest.testActivityKeepsTheReplayLabel);
+test("Agent activity scrolls to the newest line by itself", LeaveWordTest.testActivityScrollsToTheNewestLine);
 test("once unlocked, only Sam can use the actions or send", LeaveWordTest.testUnlockedButNotSam);
 test("each message holds only the four items, fits the card, and nothing else", LeaveWordTest.testMessageHoldsOnlyTheFourItems);
 test("no trustee code ever reaches the model", LeaveWordTest.testNoCodeReachesTheModel);

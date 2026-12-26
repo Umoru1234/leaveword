@@ -908,12 +908,35 @@ function activityHtml(state) {
   }).join("");
 }
 
+// The panel follows the newest line: on every new step it scrolls to the bottom, again
+// once the browser has laid the line out, and whenever the panel changes size (a phone
+// turned, the window resized) unless the visitor has scrolled up to read.
+const activityFollow = { on: true, wired: false };
+
+function scrollActivityToNewest(list) {
+  list.scrollTop = list.scrollHeight;
+}
+
+function wireActivityScroll(list) {
+  if (activityFollow.wired) return;
+  activityFollow.wired = true;
+  list.addEventListener?.("scroll", () => {
+    activityFollow.on = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
+  });
+  if (typeof globalThis.ResizeObserver === "function") {
+    new globalThis.ResizeObserver(() => { if (activityFollow.on) scrollActivityToNewest(list); }).observe(list);
+  }
+}
+
 function renderActivity(page) {
   const list = document.getElementById("activity-list");
+  wireActivityScroll(list);
   const html = activityHtml(page.state);
   if (list.innerHTML === html) return;
   list.innerHTML = html;
-  list.scrollTop = list.scrollHeight;
+  activityFollow.on = true;
+  scrollActivityToNewest(list);
+  globalThis.requestAnimationFrame?.(() => scrollActivityToNewest(list));
 }
 
 function render() {

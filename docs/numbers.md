@@ -13,7 +13,7 @@ comparison.
 
 Each line is measured; the sections below say how.
 
-- **166 of 166 tests pass**, in six suites.
+- **167 of 167 tests pass**, in six suites.
 - **All 6 safety rules** are covered by tests, **25 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
@@ -27,19 +27,19 @@ Each line is measured; the sections below say how.
 
 ## Tests
 
-**166 of 166 tests pass, 0 fail**, in six suites (counted after the Agent activity panel
+**167 of 167 tests pass, 0 fail**, in six suites (counted after the Agent activity panel
 was added):
 
 | Suite | Command | Passed |
 | --- | --- | --- |
-| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 82 / 82 |
+| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 83 / 83 |
 | Fernhill Bank | `node --test "sites/fernhill-bank/tests/*.test.mjs"` | 21 / 21 |
 | Postwell Mail | `node --test "sites/postwell-mail/tests/*.test.mjs"` | 21 / 21 |
 | Lumen Photos | `node --test "sites/lumen-photos/tests/*.test.mjs"` | 21 / 21 |
 | Claimdesk | `node --test "sites/claimdesk/tests/*.test.mjs"` | 5 / 5 |
 | Build tools | `node --test "tools/tests/*.test.mjs"` | 16 / 16 |
 
-The six suites' reported durations add up to 9.8 seconds.
+The six suites' reported durations add up to 7.5 seconds.
 
 The starter's checks listed in the README also pass: `build_network.mjs --check` (exit 0),
 `check_partner.mjs` ("OK"), and the conformance check (`check_site.mjs --local-site` on
