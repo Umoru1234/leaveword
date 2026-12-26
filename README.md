@@ -150,10 +150,11 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.
-- **Claimdesk blocked in 43 of 43 replays** (20 on the live site, 23 locally). Its local
+- **Claimdesk blocked in 53 of 53 replays** (30 on the live site, 23 locally). Its local
   server got **0 requests**.
-- **One full replay takes 22.4 seconds** on the live site (median of 10, with the real
-  lock), timed with `tools/time-replay.mjs`. Its **10 presses** were made by the script
+- **One full replay takes 20.0 seconds** on the live site (median of 10, on the version
+  published on 2026-12-26 with the lock, the Agent activity panel and the partner kit),
+  timed with `tools/time-replay.mjs`. Its **10 presses** were made by the script
   the moment each appeared; a person reading each card takes longer.
 
 ## Limits

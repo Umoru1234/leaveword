@@ -4,10 +4,9 @@ Measured on 2026-12-26 on one Windows 11 machine, Node.js v26.15.0, headless Chr
 Every figure below comes from a run made that day. Nothing is estimated.
 
 The real 2-of-3 lock (AES-GCM and Shamir secret sharing, `trustee-lock.js`) was added
-later that day. The test counts and the replays marked "with the lock" were measured after
-that change, the live ones after it was deployed. The replays marked "before the lock"
-were measured earlier that day, on the version then deployed, and are kept for
-comparison.
+later that day, then the Agent activity panel and the partner kit. "Live, latest" was
+measured after all five sites were published with those changes. The other columns were
+measured earlier that day, on the version deployed then, and are kept for comparison.
 
 ## Video summary
 
@@ -19,12 +18,12 @@ Each line is measured; the sections below say how.
 - **All 6 safety rules** are covered by tests, **25 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
-- **One full replay takes 22.4 seconds** on the live site (median of 10 runs, with the
-  real lock; fastest 18.2 s, slowest 43.2 s), with **10 presses**, each made by a script
+- **One full replay takes 20.0 seconds** on the live site (median of 10 runs, latest
+  version; fastest 18.1 s, slowest 39.2 s), with **10 presses**, each made by a script
   the moment it appeared. A person reading each card takes longer.
 - **10 of 10** live replays finished. Every one reached **4 sites** and recorded
   **3 of 3 references**.
-- **Claimdesk blocked in 43 of 43 replays** (20 live, 23 local), and never contacted.
+- **Claimdesk blocked in 53 of 53 replays** (30 live, 23 local), and never contacted.
 - **No trustee code** appeared in any replay log.
 
 ## Tests
@@ -86,15 +85,17 @@ each Allow and Open card, then "Confirm this change" in each account site's wind
 soon as each one appeared. Times run from pressing Watch a full run to the line "Replay
 finished". A person reading each card will take longer.
 
-| | Live, with the lock | Local, with the lock | Live, before the lock | Local, before the lock |
-| --- | --- | --- | --- | --- |
-| Runs | 10 | 10 | 10 | 13 |
-| Runs that finished | 10 of 10 | 10 of 10 | 10 of 10 | 13 of 13 |
-| Median time | 22.4 s | 12.7 s | 19.2 s | 11.7 s (first 10 runs) |
-| Fastest to slowest | 18.2 s to 43.2 s | 11.3 s to 18.7 s | 14.1 s to 43.8 s | 10.7 s to 29.7 s |
+| | Live, latest | Live, with the lock | Local, with the lock | Live, before the lock | Local, before the lock |
+| --- | --- | --- | --- | --- | --- |
+| Runs | 10 | 10 | 10 | 10 | 13 |
+| Runs that finished | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 13 of 13 |
+| Median time | 20.0 s | 22.4 s | 12.7 s | 19.2 s | 11.7 s (first 10 runs) |
+| Fastest to slowest | 18.1 s to 39.2 s | 18.2 s to 43.2 s | 11.3 s to 18.7 s | 14.1 s to 43.8 s | 10.7 s to 29.7 s |
 
-On the live site with the lock, "Watch a full run" was visible with no key between 1.5 s
-and 6.0 s after loading (before the lock: 1.0 s to 5.1 s; locally: 0.25 s to 0.84 s).
+The script times from the "Watch a full run" button above the assistant, which shows once
+the assistant has started. On the latest live version it showed between 1.5 s and 9.7 s
+after loading (earlier live versions: 1.0 s to 6.0 s; locally: 0.25 s to 0.84 s). The
+"Watch the demo" button at the top starts the same replay and shows from the start.
 
 In every run:
 
@@ -107,12 +108,27 @@ In every run:
   Maya's accounts ... Nothing was sent."
 - With the lock, no trustee code appeared anywhere in the replay log.
 
-**Claimdesk blocked in 43 of 43 runs** (20 live, 23 local). It was never contacted:
+**Claimdesk blocked in 53 of 53 runs** (30 live, 23 local). It was never contacted:
 
 - Locally, Claimdesk's server wrote one log line per request (`serve_site.mjs --log`).
   Before each set of runs, a test request showed the log works, and that line was
   deleted. Then, over the 23 local replays, Claimdesk's server got **0 requests**. Over
   the first 10 of those runs, each account site's log shows 10 requests from Leave Word's
   address.
-- Live, Claimdesk's host appeared in **none** of the 20 runs' loaded resources or
+- Live, Claimdesk's host appeared in **none** of the 30 runs' loaded resources or
   windows.
+
+## The live conformance check
+
+The starter's conformance check (`node conformance/check_site.mjs https://leaveword.pages.dev/`,
+no key) was run 4 times on the latest live version on 2026-12-26:
+
+- **3 of 4 runs: PASS**, with every file check and page check passing, and the real model
+  request skipped because no key was set.
+- **1 of 4 runs: FAIL** on P1 (page.runs): "the page sent no model request within 15
+  seconds". This was the first run, a few minutes after the five sites were published;
+  the three runs after it passed. The earlier live versions also passed when checked.
+
+The kit check (`node kit/check-partner.mjs dist/live/<site> --network https://<site>.pages.dev/<network> --origin https://leaveword.pages.dev`)
+passed each of the three live account sites with 44 of 44 checks.
+
