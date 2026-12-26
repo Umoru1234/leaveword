@@ -305,3 +305,10 @@ reference and time, every blocked attempt with its rule, and the full record. It
 contains trustee codes or a key.
 
 No API keys belong in this folder.
+
+## Licence
+
+Leave Word's own code, including the [partner kit](kit/README.md), is under the
+[MIT licence](LICENSE), copyright Leave Word. Each site's `runtime/` folder is the
+agentic-web starter's runtime, copied unchanged, and keeps its own licence, the Apache
+License 2.0 (`runtime/LICENSE.txt`).

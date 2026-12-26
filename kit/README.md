@@ -123,3 +123,8 @@ main README):
     node kit/check-partner.mjs sites/lumen-photos --network http://localhost:8094/lumen_photos --origin http://127.0.0.1:8091
     node kit/check-partner.mjs kit/example
     node --test "kit/tests/*.test.mjs"
+
+## Licence
+
+The kit is under the [MIT licence](../LICENSE), copyright Leave Word: you may use, change
+and share it, in free or paid services, as long as the licence notice stays with it.
