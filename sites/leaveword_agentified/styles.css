@@ -104,6 +104,10 @@ input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08
 
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 16px; }
 th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1rem 0; }
+.table-scroll table { margin: 0; }
+.report-accounts { min-width: 34rem; }
+.report-accounts .ref { white-space: nowrap; }
 th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; }
 
 .blocked-note { color: #a12a2a; border-left: 3px solid #a12a2a; background: #fbeeee; padding: .75rem 1rem; margin: 1rem 0; border-radius: 0 var(--radius) var(--radius) 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }

@@ -16,7 +16,7 @@
 // bridge's own message protocol. It never uses the runtime's window prompt, which draws
 // in the chat. Every record line of a replay run starts with "Replay: " (app.js).
 
-import { App } from "./app.js";
+import { App, possessive } from "./app.js";
 
 /** Talks to an account site's action bridge: in a hidden frame, or in its own window. */
 export class SiteBridge {
@@ -474,7 +474,7 @@ export class Replay {
       const recorded = page.recordFromSite(new URL(acc.site).origin, result.reference);
       if (!recorded.ok) {
         ui.say("blocked", recorded.reason);
-        throw new Error(`Leave Word refused ${acc.name}'s reference.`);
+        throw new Error(`Leave Word refused ${possessive(acc.name)} reference.`);
       }
       references[id] = recorded.reference;
       ui.say("site", `${acc.name} confirmed: ${result.whatWasDone || recorded.wishCarriedOut} Reference ${recorded.reference}. Leave Word checked it is the real reference from ${acc.name} and recorded it.`);

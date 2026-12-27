@@ -86,6 +86,9 @@ const START = {
 const REPLAY_MARK = "Replay: ";
 const REPLAY_NOTE = "Replay run, no AI. The assistant's words were pre-written; Leave Word's checks, the account sites' windows and their references were real.";
 
+// The possessive of a name: "Lumen Photos'" for a name ending in s, else "Fernhill Bank's".
+export const possessive = (name) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+
 const STEP_WORDS = {
   undefined: "Not started",
   sent: "Sent to the account's site, waiting for its reference",
@@ -170,7 +173,7 @@ export class LeaveWordPage {
   siteDeclined(origin) {
     const acc = ACCOUNTS.find((a) => new URL(a.site).origin === origin);
     if (!acc || this.state.steps[acc.id] !== "sent") return { ok: false, reason: "Nothing is waiting for that site." };
-    this.noteActivity(acc, "confirm", "Declined", `${acc.name}'s own window: the change was not confirmed. Nothing changed there.`);
+    this.noteActivity(acc, "confirm", "Declined", `${possessive(acc.name)} own window: the change was not confirmed. Nothing changed there.`);
     this.changed();
     return { ok: true };
   }
@@ -450,7 +453,7 @@ export class LeaveWordPage {
     const x = this.sends(acc);
     const expected = partnerReference(acc.prefix, x.caseNumber, x.accountRef, x.wish);
     if (String(reference ?? "").trim().toUpperCase() !== expected) {
-      return { ok: false, reason: `That is not the reference ${acc.name} gives for this request. Check it on ${acc.name}'s site.`, field: "reference" };
+      return { ok: false, reason: `That is not the reference ${acc.name} gives for this request. Check it on ${possessive(acc.name)} site.`, field: "reference" };
     }
     return { ok: true, account: acc.name, wish: x.wish, reference: expected };
   }
@@ -507,9 +510,9 @@ export class LeaveWordPage {
   recordFromSite(origin, reference) {
     const acc = ACCOUNTS.find((a) => new URL(a.site).origin === origin);
     if (!acc) return { ok: false, reason: "That site is not one of Maya's accounts." };
-    if (this.state.steps[acc.id] !== "sent") return { ok: false, reason: `Nothing is waiting for ${acc.name}'s reference.` };
+    if (this.state.steps[acc.id] !== "sent") return { ok: false, reason: `Nothing is waiting for ${possessive(acc.name)} reference.` };
     // The site's own window confirmed the change and handed this reference back.
-    this.noteActivity(acc, "confirm", "Confirmed", `${acc.name}'s own window: Sam confirmed the change there.`);
+    this.noteActivity(acc, "confirm", "Confirmed", `${possessive(acc.name)} own window: Sam confirmed the change there.`);
     return this.recordResult(acc.id, reference);
   }
 
@@ -819,7 +822,7 @@ const screens = {
             <tr><th>Account</th><td>${esc(x.accountRef)}</td></tr><tr><th>Maya's wish</th><td>${esc(x.wish)}</td></tr></table>
             <button class="btn ghost" data-do="send" data-id="${a.id}">Send to ${a.name}</button>`;
         } else if (isSam && step === "sent") {
-          act = `<p>Confirm the change on <a href="${a.site}" target="_blank" rel="noopener">${a.name}'s site</a>, then enter the reference it gives you.</p>
+          act = `<p>Confirm the change on <a href="${a.site}" target="_blank" rel="noopener">${possessive(a.name)} site</a>, then enter the reference it gives you.</p>
             <label for="ref-${a.id}">Reference from ${a.name}</label>
             <input id="ref-${a.id}" class="code" type="text" data-ref="${a.id}" value="${esc(page.typed[a.id] || "")}" placeholder="${a.prefix}-XXXXXXX" autocomplete="off">
             <div class="actions"><button class="btn accent" data-do="record" data-id="${a.id}">Record this reference</button>
@@ -845,9 +848,9 @@ const screens = {
       <p class="meta">Case ${esc(page.caseNumber())}</p>
       ${s.replay ? notice(`<strong>Replay.</strong> ${esc(REPLAY_NOTE)}`) : ""}
       ${s.role === "executor" ? `<div class="actions"><button class="btn" data-do="download">Download report</button></div>` : ""}
-      <table><tr><th>Account</th><th>Wish</th><th>Status</th><th>Reference</th></tr>
-        ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td>${esc(s.references[a.id] || "")}</td></tr>`).join("")}
-      </table>
+      <div class="table-scroll"><table class="report-accounts"><tr><th>Account</th><th>Wish</th><th>Status</th><th class="ref">Reference</th></tr>
+        ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td class="ref">${esc(s.references[a.id] || "")}</td></tr>`).join("")}
+      </table></div>
       <h2>Record</h2>
       <table><tr><th>When</th><th>What happened</th></tr>
         ${s.log.map((l) => `<tr${l.blocked ? ' class="blocked"' : ""}><td class="meta">${esc(l.at)}</td><td>${esc(l.text)}</td></tr>`).join("")}
