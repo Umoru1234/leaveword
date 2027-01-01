@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leave Word: decide what happens to your online life</title>
   <meta name="description" content="Choose what happens to each online account after you die. Your wishes stay locked until two of three people you trust open them, and your executor confirms every step.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d6b5e'/%3E%3Cpath d='M9 8v16h14' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6555'/%3E%3Cpath d='M9 8v16h14' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <!-- The preview shown when someone shares the link. It needs full addresses. -->
   <link rel="canonical" href="https://leaveword.pages.dev/">
   <meta property="og:type" content="website">
@@ -68,7 +68,7 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#home">Leave Word</a>
+    <a class="brand" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#2f6555"/><path d="M9 8v16h14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Leave Word</a>
     <div class="role" id="role-switch" role="group" aria-label="Play as">
       <span class="role-label">Demo: view as</span>
       <button data-role="owner">Maya <small>owner</small></button>
@@ -86,19 +86,29 @@
   </nav>
 
   <!-- Shown on the home screen only (app.js, render). -->
-  <section id="intro" class="intro">
+  <section id="intro" class="intro"><div class="intro-in">
+    <div>
     <h1>Decide what happens to your online life.</h1>
     <p class="lead">Choose what should happen to each online account after you die. Your wishes stay locked until two of three people you trust open them. Then your executor's assistant carries out each one, with permission at every step.</p>
     <aside class="quick" aria-labelledby="quick-heading">
       <h2 id="quick-heading">Try it in 1 minute</h2>
-      <div class="actions"><button id="replay-start" class="btn quick-watch" type="button" data-replay-start disabled>Watch the demo (no key needed)</button></div>
-      <p>Allow pop-ups for this page, then press <strong>Allow</strong>, <strong>Open</strong> and <strong>Confirm this change</strong> as they appear. Three account sites each send back a reference, and a rogue site called Claimdesk is blocked. It starts a fresh case, so any accounts you added are cleared.</p>
+      <div class="actions"><button id="replay-start" class="btn quick-watch" type="button" data-replay-start disabled>Watch the demo (no key needed)</button><a class="btn ghost" href="#setup">Set it up yourself</a></div>
+      <p>Allow pop-ups, then press <strong>Allow</strong>, <strong>Open</strong> and <strong>Confirm this change</strong> as they appear. Three account sites each send back a reference, and a rogue site is blocked. It starts a fresh case, so any accounts you added are cleared.</p>
       <details>
         <summary>Use the real AI instead</summary>
-        <p>Open <strong>⚙ AI model settings</strong> at the bottom and paste an OpenRouter key. Lock Maya's wishes on 1 Setup, give Sam two trustee codes on 2, open the wishes as Sam on 3, then ask the assistant "Carry out Maya's wish for Fernhill Bank."</p>
+        <p><button class="link" type="button" id="open-assistant">Open the assistant</button>, find <strong>⚙ AI model settings</strong> and paste an OpenRouter key. Lock Maya's wishes on 1 Setup, give Sam two trustee codes on 2, open the wishes as Sam on 3, then ask the assistant "Carry out Maya's wish for Fernhill Bank."</p>
       </details>
     </aside>
-  </section>
+    </div>
+    <!-- A picture of the idea: two codes arrive, and the wishes can be read. -->
+    <div class="sealed" aria-hidden="true">
+      <div class="sealed-top">Maya's wishes <span class="sealed-state"><span class="tag locked">Locked</span><span class="tag done open">Open</span></span></div>
+      <div class="sealed-row"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg></span><span class="sealed-wish">Settle my account</span></div>
+      <div class="sealed-row"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span><span class="sealed-wish">Send my goodbye note, then close it</span></div>
+      <div class="sealed-row"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg></span><span class="sealed-wish">Give my sister a full copy</span></div>
+      <div class="sealed-keys"><span class="in">Priya's code</span><span class="in">Tom's code</span><span>Ines's code</span></div>
+    </div>
+  </div></section>
 
   <main id="view" tabindex="-1"></main>
 
@@ -110,7 +120,8 @@
   </section>
 
   <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-    <h2 id="assistant-heading">Ask the Leave Word assistant</h2>
+    <details id="assistant-fold" class="fold">
+    <summary id="assistant-summary"><h2 id="assistant-heading">Ask the Leave Word assistant</h2> <span>Sam's AI helper. It needs your own AI key.</span></summary>
     <p>For Sam, the executor: once two trustee codes have opened Maya's wishes, the assistant can list them, ask to contact each account, and carry out each wish after you confirm.</p>
     <p class="assistant-note">Your messages and the wishes the assistant reads go to the AI provider you choose in the settings below. Trustee codes never do. You confirm every contact and every change before it happens.</p>
     <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
@@ -128,6 +139,7 @@
       </section>
       <div data-ns-slot="settings"></div>
     </div>
+    </details>
   </section>
 
   <footer class="foot">

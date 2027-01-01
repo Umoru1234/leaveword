@@ -1813,6 +1813,49 @@ class LeaveWordTest {
     }
   }
 
+  static async testAssistantFoldsUntilSamNeedsIt() {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    // A plain <details>, which the conformance check knows how to open, around the whole chat.
+    const from = html.indexOf('<details id="assistant-fold" class="fold">');
+    const chat = html.indexOf('id="agent-app"');
+    assert.ok(from > 0 && from < chat && chat < html.indexOf("</details>", chat), "The chat sits inside the fold.");
+    const fold = document.getElementById("assistant-fold");
+    await LeaveWordTest.sealAndGive([0, 1]);
+    LeaveWordTest.screen("home");
+    assert.equal(fold.open, false, "Folded on the home screen.");
+    assert.equal((await App.page.unlock()).ok, true);
+    LeaveWordTest.screen("carry");
+    assert.equal(fold.open, true, "Open where Sam uses it.");
+    LeaveWordTest.screen("home");
+    assert.equal(fold.open, false);
+    // Once the visitor opens it, moving to another screen leaves it open.
+    document.getElementById("open-assistant").dispatch("click", { target: {} });
+    LeaveWordTest.screen("setup");
+    assert.equal(fold.open, true, "It stays as the visitor left it.");
+  }
+
+  static async testFinishedStepsAreMarked() {
+    const done = {};
+    document.getElementById("steps").provide("a", ["setup", "codes", "unlock", "carry", "report"].map((step) => ({
+      getAttribute: () => `#${step}`,
+      classList: { toggle: (name, on) => { if (name === "done") done[step] = on; } },
+    })));
+    const marked = () => Object.keys(done).filter((step) => done[step]);
+    App.page.reset();
+    LeaveWordTest.screen("home");
+    assert.deepEqual(marked(), []);
+    await LeaveWordTest.sealAndGive([0, 1]);
+    LeaveWordTest.screen("home");
+    assert.deepEqual(marked(), ["setup"]);
+    assert.equal((await App.page.unlock()).ok, true);
+    LeaveWordTest.screen("home");
+    assert.deepEqual(marked(), ["setup", "codes", "unlock"]);
+    for (const a of PARTNERS.map((p) => p.id)) App.page.state.steps[a] = "done";
+    LeaveWordTest.screen("report");
+    assert.deepEqual(marked(), ["setup", "codes", "unlock", "carry"]);
+    document.getElementById("steps").provide("a", []);
+  }
+
   static async testSharedLinkHasAPreview() {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     for (const name of ["og:title", "og:description", "og:image", "og:url"]) assert.match(html, new RegExp(`<meta property="${name}" content="[^"]+">`), name);
@@ -2123,6 +2166,8 @@ test("your own accounts: the assistant never reads their names or wishes", Leave
 test("your own accounts: Sam marks them done by hand, apart from Maya's three", LeaveWordTest.testOwnAccountsAreDoneByHand);
 test("why it matters: every figure links to its source, on the page and in the README", LeaveWordTest.testFactsHaveTheirSources);
 test("the headline comes first on the home screen, and \"A trustee\" opens the trustee's code", LeaveWordTest.testHeadlineOnHomeAndTrusteeButton);
+test("the assistant is folded until Sam needs it, and stays as the visitor left it", LeaveWordTest.testAssistantFoldsUntilSamNeedsIt);
+test("the steps at the top mark the finished ones", LeaveWordTest.testFinishedStepsAreMarked);
 test("a shared link shows a title, a description and a picture", LeaveWordTest.testSharedLinkHasAPreview);
 test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);

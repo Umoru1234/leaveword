@@ -17,8 +17,8 @@ trustees and the three account sites are fictional examples.
 > 2. **No key needed:** press **Watch the demo (no key needed)** at the top. Press Allow
 >    on each card and Open for each account site, then "Confirm this change" in that
 >    site's own window. Each step shows in **Agent activity** under the assistant.
-> 3. **With the real AI:** paste an OpenRouter key in **⚙ AI model settings** at the
->    bottom, then follow [Step by step](#step-by-step) below.
+> 3. **With the real AI:** open **Ask the Leave Word assistant** at the bottom, paste an
+>    OpenRouter key in **⚙ AI model settings**, then follow [Step by step](#step-by-step) below.
 >
 > **What you should see:** Fernhill Bank, Postwell Mail and Lumen Photos each check the
 > claim, ask you to confirm in their own window, and send back a reference that Leave
@@ -50,7 +50,7 @@ it all in one place.
 **With your own OpenRouter key**
 
 1. Open https://leaveword.pages.dev/ in its own tab and allow pop-ups for it.
-2. At the bottom, open **⚙ AI model settings**. Choose **Connect with OpenRouter** and
+2. At the bottom, open **Ask the Leave Word assistant**, then **⚙ AI model settings**. Choose **Connect with OpenRouter** and
    approve, or paste an OpenRouter key. Then choose **Save and start**.
 3. Set up the case with **Demo: view as** at the top:
    - **Maya**: on **1 Setup**, pick a wish for each account, then **Lock my wishes**.
@@ -172,7 +172,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **185 of 185 tests pass** across seven suites: Leave Word, the three account sites,
+- **187 of 187 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 28 tests in all.

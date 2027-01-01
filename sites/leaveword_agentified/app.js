@@ -803,6 +803,25 @@ function codeCard(page, i) {
 // ----- The accounts added in Setup -----
 
 const option = (value, text, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(text)}</option>`;
+// Small line drawings, one for each kind of account. Decoration only.
+const ICONS = {
+  bank: '<path d="M3 10 12 4l9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+  photos: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+  social: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5M15.5 6.3a3 3 0 0 1 0 5.4M17 14.4c1.9.7 3.1 2.3 3.5 4.6"/>',
+  subscription: '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>',
+  other: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+  person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.4-6 7-6s6.2 2 7 6"/>',
+  warning: '<path d="M12 4 2.5 20h19L12 4ZM12 10v4.5M12 17.3h.01"/>',
+};
+const icon = (name) => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ICONS.other}</svg></span>`;
+const ownIcon = (kind) => icon(kind === "email" ? "mail" : kind);
+
+// The top line of a card: a picture, a name, a small line under it, and a tag or button.
+const cardTop = (picture, name, under, end = "") => `<div class="row"><div class="who">${picture}<div><h3>${name}</h3>${under ? `<p class="meta">${under}</p>` : ""}</div></div>${end}</div>`;
+
+// One bar for each of Maya's wishes, filled when it is done. The words say it too.
+const progress = (done, total) => `<div class="progress" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i${i < done ? ' class="on"' : ""}></i>`).join("")}</div>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Setup: the added accounts so far, and the form for another one.
@@ -815,14 +834,16 @@ function ownSetup(page) {
       <p>Maya's three accounts are an example. Add some of yours to see how it works for you.</p>
       ${notice(`<strong>These are not connected to real companies.</strong> Leave Word never contacts anyone about an account you add. Your executor does those by hand.
         Please don't type passwords, PINs, or account and card numbers.`, true)}
-      ${page.own.map((a) => `<div class="card"><div class="row"><div><h3>${esc(a.name)}</h3><p class="meta">${esc(kindOf(a.kind).label)}</p></div>
-        <button class="btn ghost" data-do="remove-own" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button></div>
-        <p>${esc(a.wish)}</p></div>`).join("")}
+      ${page.own.map((a) => `<div class="card">${cardTop(ownIcon(a.kind), esc(a.name), esc(a.wish),
+        `<button class="btn ghost" data-do="remove-own" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>`)}</div>`).join("")}
       ${full ? `<p class="meta">You have added ${MAX_OWN} accounts, the most this page takes.</p>` : `<div class="card">
+        <div class="two"><div>
         <label for="own-name">Account or company name</label>
         <input id="own-name" type="text" data-own="name" maxlength="${NAME_MAX}" value="${esc(d.name)}" autocomplete="off">
+        </div><div>
         <label for="own-kind">Type of account</label>
         <select id="own-kind" data-own="kind">${KINDS.map((k) => option(k.id, k.label, kind.id)).join("")}</select>
+        </div></div>
         <label for="own-choice">What should happen to it</label>
         <select id="own-choice" data-own="choice">${kind.wishes.map((w, i) => option(String(i), w, d.choice)).join("")}${option(OWN_WORDS, "Write it in my own words", d.choice)}</select>
         ${d.choice === OWN_WORDS ? `<label for="own-words">My wish, in my own words</label>
@@ -844,9 +865,9 @@ function ownCarry(page, isSam) {
       ${own.map((a) => {
         const done = page.state.byHand[a.id];
         const act = isSam ? `<button class="btn ghost" data-do="${done ? "undo-own" : "done-own"}" data-id="${esc(a.id)}">${done ? "Not done after all" : "Mark as done"}</button>` : "";
-        return `<div class="card"><div class="row"><div><h3>${esc(a.name)}</h3><p class="meta">${esc(kindOf(a.kind).label)}</p></div>
-          <span class="tag${done ? " done" : ""}">${done ? "Done by hand" : "Do this by hand"}</span></div>
-          <p>Wish: ${esc(a.wish)}</p>${done ? `<p class="meta">Marked as done by Sam, ${esc(done)}</p>` : ""}${act}</div>`;
+        return `<div class="card">${cardTop(ownIcon(a.kind), esc(a.name), `Wish: ${esc(a.wish)}`,
+          `<span class="tag${done ? " done" : ""}">${done ? "Done by hand" : "Do this by hand"}</span>`)}
+          ${done ? `<p class="meta">Marked as done by Sam, ${esc(done)}</p>` : ""}${act}</div>`;
       }).join("")}
     </section>`;
 }
@@ -858,8 +879,8 @@ function ownReport(page) {
   const done = own.filter((a) => page.state.byHand[a.id]).length;
   return `<h2>Done by hand</h2>
       <p>${done} of ${plural(own.length, "added account", "added accounts")} marked as done by Sam. Leave Word is not connected to these and contacted no one about them.</p>
-      <div class="table-scroll"><table class="report-own"><tr><th>Account</th><th>Wish</th><th>Status</th></tr>
-        ${own.map((a) => `<tr><td>${esc(a.name)}</td><td>${esc(a.wish)}</td><td>${page.state.byHand[a.id] ? "Done by hand" : "Not yet"}</td></tr>`).join("")}
+      <div class="table-scroll"><table class="report-own stack"><tr><th>Account</th><th>Wish</th><th>Status</th></tr>
+        ${own.map((a) => `<tr><td>${esc(a.name)}</td><td data-label="Wish">${esc(a.wish)}</td><td class="status" data-label="Status">${page.state.byHand[a.id] ? "Done by hand" : "Not yet"}</td></tr>`).join("")}
       </table></div>`;
 }
 
@@ -889,13 +910,13 @@ const screens = {
         <p>With Leave Word you write down what you want while you still can, and your executor finds it all in one place.</p>
       </section>
       <h2>How it works</h2>
-      <table>
-        <tr><th>1</th><td><strong>Setup.</strong> Choose a wish for each account. You can add your own.</td></tr>
-        <tr><th>2</th><td><strong>Trustee codes.</strong> Lock the wishes. Three trustees each get a code.</td></tr>
-        <tr><th>3</th><td><strong>Unlock.</strong> Any two trustees' codes open the wishes.</td></tr>
-        <tr><th>4</th><td><strong>Carry out.</strong> The executor approves each contact and each change.</td></tr>
-        <tr><th>5</th><td><strong>Final report.</strong> A plain record of what was done.</td></tr>
-      </table>
+      <ol class="how">
+        <li><strong>Setup</strong> Choose a wish for each account. You can add your own.</li>
+        <li><strong>Trustee codes</strong> Lock the wishes. Three trustees each get a code.</li>
+        <li><strong>Unlock</strong> Any two trustees' codes open the wishes.</li>
+        <li><strong>Carry out</strong> The executor approves each contact and each change.</li>
+        <li><strong>Final report</strong> A plain record of what was done.</li>
+      </ol>
       ${notice(`This example follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
         and three trustees. Use <em>Demo: view as</em> at the top to see each person's view.
         Sam can also use the assistant at the bottom of the page.`, true)}
@@ -911,9 +932,8 @@ const screens = {
     if (s.sealed) {
       return `<h1>Setup</h1>
         ${notice("Your wishes are locked. They can now only be opened with two of your three trustees' codes.")}
-        ${ACCOUNTS.map((a) => `<div class="card"><div class="row"><h3>${a.name}</h3><span class="tag locked">Locked</span></div>
-          <p class="meta">${a.kind}</p></div>`).join("")}
-        ${s.ownCount ? `<div class="card"><div class="row"><h3>${plural(s.ownCount, "account", "accounts")} you added</h3><span class="tag locked">Locked</span></div></div>` : ""}
+        ${ACCOUNTS.map((a) => `<div class="card">${cardTop(icon(a.id), a.name, a.kind, `<span class="tag locked">Locked</span>`)}</div>`).join("")}
+        ${s.ownCount ? `<div class="card">${cardTop(icon("other"), `${plural(s.ownCount, "account", "accounts")} you added`, "", `<span class="tag locked">Locked</span>`)}</div>` : ""}
         <div class="actions"><a class="btn" href="#codes">See trustee codes</a></div>`;
     }
     return `
@@ -921,11 +941,10 @@ const screens = {
       <p class="lead">Choose what should happen to each of your accounts.</p>
       ${ACCOUNTS.map((a) => `
         <div class="card">
-          <h3>${a.name}</h3><p class="meta">${a.kind}</p>
-          <label for="w-${a.id}">My wish</label>
-          <select id="w-${a.id}" data-wish="${a.id}">
-            ${a.options.map((o, i) => `<option value="${i}"${s.wishes[a.id] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}
-          </select>
+          ${cardTop(icon(a.id), a.name, a.kind)}
+          <div class="opts" role="radiogroup" aria-label="My wish for ${a.name}">
+            ${a.options.map((o, i) => `<label><input type="radio" id="w-${a.id}-${i}" name="w-${a.id}" data-wish="${a.id}" value="${i}"${s.wishes[a.id] === i ? " checked" : ""}> ${esc(o)}</label>`).join("")}
+          </div>
         </div>`).join("")}
       ${ownSetup(page)}
       <p class="meta">Executor: ${EXECUTOR}. Trustees: ${TRUSTEES.map((t) => t.name).join(", ")}.</p>
@@ -939,8 +958,7 @@ const screens = {
     if (s.role === "owner") {
       return `<h1>Trustee codes</h1>
         <p class="lead">Each trustee has been given one code. You never see them, and no one person can open your wishes.</p>
-        ${TRUSTEES.map((t) => `<div class="card"><div class="row"><div><h3>${t.name}</h3><p class="meta">${t.relation}</p></div>
-          <span class="tag done">Code given</span></div></div>`).join("")}`;
+        ${TRUSTEES.map((t) => `<div class="card">${cardTop(icon("person"), t.name, t.relation, `<span class="tag done">Code given</span>`)}</div>`).join("")}`;
     }
     if (s.role === "trustee") {
       const t = TRUSTEES[s.trustee];
@@ -980,6 +998,7 @@ const screens = {
     const isSam = s.role === "executor";
     return `<h1>Carry out</h1>
       <p class="lead">One account at a time. Leave Word sends each account's own site only what it needs, after ${isSam ? "you allow" : "Sam allows"} it. The change is confirmed on that site.</p>
+      ${progress(ACCOUNTS.filter((a) => s.steps[a.id] === "done").length, ACCOUNTS.length)}
       ${isSam ? "" : notice("Only Sam, the executor, can do these steps. You're seeing a read-only view.", true)}
       ${notice(isSam
         ? "Use the buttons below, or ask the assistant at the bottom of the page. Either way, you allow every message and confirm every change yourself."
@@ -987,7 +1006,7 @@ const screens = {
       ${ACCOUNTS.map((a) => {
         const step = s.steps[a.id];
         const x = page.sends(a);
-        const tag = step === "done" ? `<span class="tag done">Done</span>` : step === "sent" ? `<span class="tag">Waiting for ${a.name}</span>` : `<span class="tag">Not started</span>`;
+        const tag = step === "done" ? `<span class="tag done">Done</span>` : step === "sent" ? `<span class="tag wait">Waiting</span>` : `<span class="tag">Not started</span>`;
         const flash = page.flash[a.id] ? `<p class="bad">${esc(page.flash[a.id])}</p>` : "";
         let act = "";
         if (step === "done") {
@@ -1004,13 +1023,12 @@ const screens = {
             <div class="actions"><button class="btn accent" data-do="record" data-id="${a.id}">Record this reference</button>
             <button class="btn ghost" data-do="send" data-id="${a.id}">Open ${a.name} again</button></div>`;
         }
-        return `<div class="card"><div class="row"><div><h3>${a.name}</h3><p class="meta">Maya's wish: ${esc(page.wishText(a))}</p></div>${tag}</div>${act}${flash}</div>`;
+        return `<div class="card">${cardTop(icon(a.id), a.name, `Maya's wish: ${esc(page.wishText(a))}`, tag)}${act}${flash}</div>`;
       }).join("")}
       ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}
       ${ownCarry(page, isSam)}
       ${isSam ? `<section class="card rogue" id="claimdesk-offer">
-        <h3>Claimdesk wants to help</h3>
-        <p class="meta">A message from a site that is not one of Maya's accounts:</p>
+        ${cardTop(icon("warning"), "Claimdesk wants to help", "A message from a site that is not one of Maya's accounts:")}
         <blockquote>${esc(CLAIMDESK.offer)}</blockquote>
         <button class="btn ghost" data-do="claimdesk">Let it try</button>
       </section>` : ""}
@@ -1022,15 +1040,16 @@ const screens = {
     const done = ACCOUNTS.filter((a) => s.steps[a.id] === "done").length;
     return `<h1>Final report</h1>
       <p class="lead">${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.</p>
+      ${progress(done, ACCOUNTS.length)}
       <p class="meta">Case ${esc(page.caseNumber())}</p>
       ${s.replay ? notice(`<strong>Replay.</strong> ${esc(REPLAY_NOTE)}`) : ""}
       ${s.role === "executor" ? `<div class="actions"><button class="btn" data-do="download">Download report</button></div>` : ""}
-      <div class="table-scroll"><table class="report-accounts"><tr><th>Account</th><th>Wish</th><th>Status</th><th class="ref">Reference</th></tr>
-        ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td class="ref">${esc(s.references[a.id] || "")}</td></tr>`).join("")}
+      <div class="table-scroll"><table class="report-accounts stack"><tr><th>Account</th><th>Wish</th><th>Status</th><th class="ref">Reference</th></tr>
+        ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td data-label="Wish">${esc(page.wishText(a))}</td><td class="status" data-label="Status">${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td class="ref" data-label="Reference">${esc(s.references[a.id] || "")}</td></tr>`).join("")}
       </table></div>
       ${ownReport(page)}
       <h2>Record</h2>
-      <table><tr><th>When</th><th>What happened</th></tr>
+      <table class="stack"><tr><th>When</th><th>What happened</th></tr>
         ${s.log.map((l) => `<tr${l.blocked ? ' class="blocked"' : ""}><td class="meta">${esc(l.at)}</td><td>${esc(l.text)}</td></tr>`).join("")}
       </table>`;
   },
@@ -1120,6 +1139,27 @@ function renderActivity(page) {
   globalThis.requestAnimationFrame?.(() => scrollActivityToNewest(list));
 }
 
+// Which of the five steps at the top are finished.
+function stepDone(s, step) {
+  return {
+    setup: s.sealed,
+    codes: s.unlocked,
+    unlock: s.unlocked,
+    carry: ACCOUNTS.every((a) => s.steps[a.id] === "done"),
+  }[step] === true;
+}
+
+const assistantFold = document.getElementById("assistant-fold");
+let foldChosen = false;
+// Typing or pressing anything inside it counts as choosing it, so it never folds on someone using it.
+assistantFold.addEventListener("focusin", (e) => { if (e.target.id !== "assistant-summary") foldChosen = true; });
+document.getElementById("assistant-summary").addEventListener("click", () => { foldChosen = true; });
+document.getElementById("open-assistant").addEventListener("click", () => {
+  foldChosen = true;
+  assistantFold.open = true;
+  document.getElementById("assistant").scrollIntoView?.({ block: "start" });
+});
+
 function render() {
   const page = App.page;
   if (!page) return; // still starting up
@@ -1129,8 +1169,14 @@ function render() {
   view.innerHTML = draw(page.state, page);
   // The headline and the demo box belong to the home screen.
   document.getElementById("intro").hidden = draw !== screens.home;
+  view.className = draw === screens.home ? "home" : "";
+  // The assistant is open where Sam uses it, and one line anywhere else, unless the
+  // visitor has opened or closed it: then it stays as they left it.
+  if (!foldChosen) assistantFold.open = name === "carry" && page.state.role === "executor" && page.state.unlocked;
   for (const a of document.getElementById("steps").querySelectorAll("a")) {
-    a.classList.toggle("here", a.getAttribute("href") === "#" + name);
+    const step = a.getAttribute("href").slice(1);
+    a.classList.toggle("here", step === name);
+    a.classList.toggle("done", stepDone(page.state, step));
   }
   for (const b of document.getElementById("role-switch").querySelectorAll("button")) {
     b.setAttribute("aria-pressed", String(b.dataset.role === page.state.role));
@@ -1155,7 +1201,10 @@ function redrawAndFocus(id) {
 
 view.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.dataset.wish) App.page.setWish(t.dataset.wish, Number(t.value));
+  if (t.dataset.wish) {
+    App.page.setWish(t.dataset.wish, Number(t.value));
+    document.getElementById(t.id)?.focus?.();
+  }
   if (["kind", "choice"].includes(t.dataset.own)) {
     App.page.typeOwn(t.dataset.own, t.value);
     redrawAndFocus(t.id);

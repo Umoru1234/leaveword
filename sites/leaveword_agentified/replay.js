@@ -493,7 +493,7 @@ export class Replay {
     ui.say("blocked", blocked.reason);
     await wait();
     show("report");
-    ui.say("page", "Replay finished. Every line it added to the record starts with \"Replay:\". To use the real assistant, add an AI key in its settings below; Start over begins a new case.");
+    ui.say("page", "Replay finished. Every line it added to the record starts with \"Replay:\". To use the real assistant, open it below and add an AI key in its settings; Start over begins a new case.");
     return { done: Object.keys(references).length, references, blocked: blocked.blocked === true };
   }
 }
