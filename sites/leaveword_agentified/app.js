@@ -863,6 +863,19 @@ function ownReport(page) {
       </table></div>`;
 }
 
+// Why Leave Word matters, in other people's figures. Each was read at its source on
+// 2027-01-01 and links to it. The README gives the same ones.
+export const FACTS = [
+  { figure: "48%", text: "of US adults have left no instructions for their digital accounts and files.",
+    source: "Trust & Will, survey of 5,000 adults, 2026", url: "https://trustandwill.com/learn/estate-planning-report-2026" },
+  { figure: "26%", text: "of bereaved people in the UK who handled the practical tasks had to tell 10 or more organisations about the death.",
+    source: "Marie Curie, policy briefing, 2024", url: "https://www.mariecurie.org.uk/document/making-sadmin-simple" },
+  { figure: "100,000", lead: "About", text: "bereaved people in the UK each year still haven't closed all their loved one's accounts after 12 months.",
+    source: "Marie Curie, estimate from a poll, 2024", url: "https://www.mariecurie.org.uk/media/press-releases/marie-curie-launches-new-campaign-to-make-sadmin-simple" },
+  { figure: "6%", lead: "Only", text: "of the inheritance advisers surveyed said there was a straightforward way to reach files a person had stored online.",
+    source: "Queen Mary University of London and STEP, survey of 500 advisers, 2021", url: "https://www.qmul.ac.uk/law/news/2021/items/new-report-urges-reforms-to-give-families-better-access-to-the-digital-assets-of-deceased-loved-ones.html" },
+];
+
 const screens = {
   home() {
     return `
@@ -871,6 +884,15 @@ const screens = {
       Three people you trust each hold one code. Any two codes open your wishes. One code alone cannot.</p>
       <p>When the time comes, your executor carries out each wish, one account at a time.
       Nothing is contacted without permission, and nothing changes without their say-so.</p>
+      <section id="why">
+        <h2>Why it matters</h2>
+        <p>When someone dies, their family has to sort out every account they left, and often nobody knows what the person wanted.</p>
+        <ul class="facts">
+          ${FACTS.map((f) => `<li><div class="figure">${f.lead ? `<small>${esc(f.lead)}</small> ` : ""}${esc(f.figure)}</div><div><p>${esc(f.text)}</p>
+            <p class="meta">Source: <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.source)}</a></p></div></li>`).join("")}
+        </ul>
+        <p>With Leave Word you write down what you want while you still can, and your executor finds it all in one place.</p>
+      </section>
       <h2>How it works</h2>
       <table>
         <tr><th>1</th><td><strong>Setup.</strong> Choose a wish for each account. You can add your own.</td></tr>

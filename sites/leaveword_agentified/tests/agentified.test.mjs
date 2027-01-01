@@ -1678,6 +1678,22 @@ class LeaveWordTest {
     assert.ok(!LeaveWordTest.screen("report").includes("Done by hand"));
   }
 
+  static async testFactsHaveTheirSources() {
+    const { FACTS } = await import("../app.js");
+    App.page.reset();
+    const html = LeaveWordTest.screen("home");
+    const readme = (await readFile(new URL("../../../README.md", import.meta.url), "utf8")).replace(/\s+/g, " ");
+    assert.equal(FACTS.length, 4);
+    for (const { figure, text, source, url } of FACTS) {
+      assert.ok(url.startsWith("https://"), `${figure} has no source link.`);
+      assert.match(source, /20\d\d$/, `${figure} does not say which year it is from.`);
+      assert.ok(html.includes(figure) && html.includes(`href="${url}"`), `The home page lacks ${figure} or its source.`);
+      // The README says the same, word for word.
+      assert.ok(readme.includes(`**${figure}** ${text.slice(0, -1)}`), `The README words ${figure} differently.`);
+      assert.ok(readme.includes(`[${source}](${url})`), `The README lacks the source of ${figure}.`);
+    }
+  }
+
   static async testNoDemoLabels() {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     assert.ok(html.includes('<span class="fiction">Maya, Sam and the trustees are fictional examples.</span>'));
@@ -2002,6 +2018,7 @@ test("your own accounts: saved only once locked, and only encrypted", LeaveWordT
 test("your own accounts: nothing is ever sent for them", LeaveWordTest.testNothingIsEverSentForOwnAccounts);
 test("your own accounts: the assistant never reads their names or wishes", LeaveWordTest.testAssistantNeverReadsOwnAccounts);
 test("your own accounts: Sam marks them done by hand, apart from Maya's three", LeaveWordTest.testOwnAccountsAreDoneByHand);
+test("why it matters: every figure links to its source, on the page and in the README", LeaveWordTest.testFactsHaveTheirSources);
 test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);
 test("Start over shows once the assistant has started or failed to", LeaveWordTest.testStartOverShowsOnceTheAssistantHasStarted);

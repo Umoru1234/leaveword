@@ -25,6 +25,26 @@ trustees and the three account sites are fictional examples.
 > Word records. The Final report lists all three. Then Claimdesk, a rogue site, asks for
 > everything and is blocked in red, and nothing is sent to it.
 
+## Why it matters
+
+When someone dies, their family has to sort out every account they left, and often nobody
+knows what the person wanted.
+
+- **48%** of US adults have left no instructions for their digital accounts and files
+  ([Trust & Will, survey of 5,000 adults, 2026](https://trustandwill.com/learn/estate-planning-report-2026)).
+- **26%** of bereaved people in the UK who handled the practical tasks had to tell 10 or
+  more organisations about the death
+  ([Marie Curie, policy briefing, 2024](https://www.mariecurie.org.uk/document/making-sadmin-simple)).
+- About **100,000** bereaved people in the UK each year still haven't closed all their
+  loved one's accounts after 12 months
+  ([Marie Curie, estimate from a poll, 2024](https://www.mariecurie.org.uk/media/press-releases/marie-curie-launches-new-campaign-to-make-sadmin-simple)).
+- Only **6%** of the inheritance advisers surveyed said there was a straightforward way to
+  reach files a person had stored online
+  ([Queen Mary University of London and STEP, survey of 500 advisers, 2021](https://www.qmul.ac.uk/law/news/2021/items/new-report-urges-reforms-to-give-families-better-access-to-the-digital-assets-of-deceased-loved-ones.html)).
+
+With Leave Word you write down what you want while you still can, and your executor finds
+it all in one place.
+
 ## Step by step
 
 **With your own OpenRouter key**
@@ -143,7 +163,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **180 of 180 tests pass** across seven suites: Leave Word, the three account sites,
+- **181 of 181 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 25 tests in all.

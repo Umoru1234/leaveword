@@ -110,6 +110,16 @@ th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--
 .report-accounts .ref { white-space: nowrap; }
 th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; }
 
+/* Home: the figures on why it matters, each with its source */
+.facts { list-style: none; margin: 1.5rem 0; padding: 0; }
+.facts li { display: grid; grid-template-columns: 8rem 1fr; gap: 1.25rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.facts li:first-child { border-top: 1px solid var(--line); }
+.facts .figure { font-weight: normal; font-size: 1.9rem; line-height: 1.2; color: var(--accent); }
+.facts .figure small { display: block; font-size: 14px; color: var(--ink-soft); }
+.facts p { margin: 0 0 .3rem; }
+.facts .meta { margin: 0; }
+@media (max-width: 600px) { .facts li { grid-template-columns: 1fr; gap: .25rem; } }
+
 .blocked-note { color: #a12a2a; border-left: 3px solid #a12a2a; background: #fbeeee; padding: .75rem 1rem; margin: 1rem 0; border-radius: 0 var(--radius) var(--radius) 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 tr.blocked td { color: #a12a2a; }
 .card.rogue { border-style: dashed; }
