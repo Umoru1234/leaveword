@@ -114,6 +114,7 @@ th { font-size: 13px; color: var(--ink-soft); font-weight: normal; text-transfor
 tr.blocked td { color: #a12a2a; }
 .card.rogue { border-style: dashed; }
 .card.rogue blockquote { margin: .5rem 0 1rem; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--ink-soft); font-style: italic; }
+.card input + .bad, .card select + .bad { margin: .75rem 0 0; }
 .bad { color: #a12a2a; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 table.sends { margin: .5rem 0 1rem; font-size: 15px; }
 table.sends th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: 14px; }

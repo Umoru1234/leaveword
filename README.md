@@ -143,7 +143,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **174 of 174 tests pass** across seven suites: Leave Word, the three account sites,
+- **180 of 180 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 25 tests in all.
@@ -164,8 +164,11 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
 - **A demo, not a legal service.** It gives no legal advice and is not a will. No death
   is verified: each account site matches the certificate reference against one fixed
   value it has on file.
-- **One fixed case.** Maya, her three accounts and the wishes to pick from are built in.
-  You cannot add your own accounts.
+- **Your own accounts are done by hand.** Maya and her three accounts are the built-in
+  example. In Setup you can add up to 10 accounts of your own, and they are locked with the
+  same encryption. They are not connected to any company, so Leave Word sends nothing for
+  them: Sam does each one and marks it done, and the final report lists them separately.
+  The assistant is told only how many there are, never their names or wishes.
 - **Free AI models with a daily limit.** When OpenRouter's free limit runs out, the AI run
   stops until the next day (or you use a paid key), and the page offers the replay.
 - **No sign-in.** "Demo: view as" lets anyone act as Maya, a trustee or Sam. "Sam only" means

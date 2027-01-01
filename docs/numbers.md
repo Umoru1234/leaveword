@@ -12,7 +12,7 @@ measured earlier that day, on the version deployed then, and are kept for compar
 
 Each line is measured; the sections below say how.
 
-- **174 of 174 tests pass**, in seven suites.
+- **180 of 180 tests pass**, in seven suites.
 - **The partner kit's check passes all 3 account sites**, 44 checks each, including the
   starter's `check_partner`: locally, and on the live sites, called from the live Leave
   Word site.
@@ -31,12 +31,12 @@ Each line is measured; the sections below say how.
 
 ## Tests
 
-**174 of 174 tests pass, 0 fail**, in seven suites (counted after the partner kit was
-added):
+**180 of 180 tests pass, 0 fail**, in seven suites (counted on 2027-01-01, after adding
+your own accounts was built):
 
 | Suite | Command | Passed |
 | --- | --- | --- |
-| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 83 / 83 |
+| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 89 / 89 |
 | Fernhill Bank | `node --test "sites/fernhill-bank/tests/*.test.mjs"` | 21 / 21 |
 | Postwell Mail | `node --test "sites/postwell-mail/tests/*.test.mjs"` | 21 / 21 |
 | Lumen Photos | `node --test "sites/lumen-photos/tests/*.test.mjs"` | 21 / 21 |

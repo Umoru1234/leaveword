@@ -1,4 +1,5 @@
 // Leave Word, with an assistant. Plain JavaScript, no frameworks.
+import { blankDraft, KINDS, kindOf, MAX_OWN, NAME_MAX, OWN_WORDS, readDraft, readOpened, WISH_MAX } from "./own-accounts.js";
 import { partnerReference } from "./reference.js";
 import { CODES_NEEDED, lock, open as openLock, tidyCode, wellFormedTrustees } from "./trustee-lock.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
@@ -71,6 +72,8 @@ const START = {
   role: "owner",
   trustee: 0,
   wishes: { bank: 0, mail: 0, photos: 0 }, // Maya's draft; cleared once locked
+  ownCount: 0,        // how many accounts were added in Setup, once locked. Never their names.
+  byHand: {},         // per added account's id: when Sam marked it done by hand
   sealed: false,
   locked: null,       // once sealed: the encrypted wishes, {iv, data}. Never a key or code.
   unlocked: false,
@@ -118,9 +121,12 @@ export class LeaveWordPage {
   }
 
   // What lives in this page's memory only, never in localStorage: the three trustee
-  // codes made when Maya locked her wishes, what Sam typed in the two code boxes, and the
-  // wishes once two codes have opened them.
+  // codes made when Maya locked her wishes, what Sam typed in the two code boxes, the
+  // wishes once two codes have opened them, and the accounts being added in Setup, which
+  // are saved only once they are locked, and then only encrypted.
   forget() {
+    this.own = [];
+    this.draft = blankDraft();
     this.codes = null;
     this.entered = ["", ""];
     this.opened = null;
@@ -219,6 +225,76 @@ export class LeaveWordPage {
     return !!code && this.entered.some((c) => tidyCode(c) === tidyCode(code));
   }
 
+  // ----- Accounts added in Setup (own-accounts.js). Not connected to any site: nothing is
+  // ever sent for them. Sam does each one by hand and marks it done here. -----
+
+  // The added accounts: the list being written before locking, then only once opened.
+  ownAccounts() { return this.state.sealed ? this.opened?.own ?? [] : this.own; }
+
+  // What is being typed in the "Add your own" form. Kept in memory only.
+  typeOwn(field, value) {
+    if (!Object.hasOwn(this.draft, field)) return { ok: false, reason: "Unknown field." };
+    this.draft[field] = String(value);
+    if (field === "kind") this.draft.choice = "0";
+    return { ok: true };
+  }
+
+  addOwn() {
+    const refuse = (reason) => {
+      this.flash.own = reason;
+      render();
+      return { ok: false, reason };
+    };
+    if (this.state.role !== "owner") return { ok: false, reason: "Only Maya can add accounts." };
+    if (this.state.sealed || this.busy) return { ok: false, reason: "The wishes are locked." };
+    const read = readDraft(this.draft, this.own);
+    if (!read.ok) return refuse(read.reason);
+    this.own.push(read.account);
+    this.draft = blankDraft();
+    delete this.flash.own;
+    render();
+    return { ok: true, added: read.account.id };
+  }
+
+  removeOwn(id) {
+    if (this.state.role !== "owner") return { ok: false, reason: "Only Maya can remove accounts." };
+    if (this.state.sealed || this.busy) return { ok: false, reason: "The wishes are locked." };
+    if (!this.own.some((a) => a.id === id)) return { ok: false, reason: "Unknown account." };
+    this.own = this.own.filter((a) => a.id !== id);
+    delete this.flash.own;
+    render();
+    return { ok: true };
+  }
+
+  // Sam did one added account by hand, or takes that back. The saved record names it only
+  // by its number, since the record is not encrypted.
+  markByHand(id, done = true) {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    const n = this.ownAccounts().findIndex((a) => a.id === id) + 1;
+    if (!n) return { ok: false, reason: "Unknown account." };
+    if (!!this.state.byHand[id] === done) return { ok: false, reason: done ? "Already marked as done." : "Not marked as done." };
+    if (done) this.state.byHand[id] = new Date().toLocaleString();
+    else delete this.state.byHand[id];
+    this.note(`Sam marked added account ${n} as ${done ? "done by hand" : "not done yet"}. Leave Word did not contact anyone about it.`);
+    this.changed();
+    return { ok: true };
+  }
+
+  // For the assistant: only how many there are, never a name or a wish, since what the
+  // assistant reads goes to an AI provider.
+  ownTotals() {
+    const own = this.ownAccounts();
+    if (!own.length) return {};
+    return {
+      addedByHand: {
+        total: own.length,
+        done: own.filter((a) => this.state.byHand[a.id]).length,
+        note: "Accounts added in Setup that are not connected to any site. You cannot see or contact them. Sam does them by hand on the Carry out screen.",
+      },
+    };
+  }
+
   // ----- Reads for the assistant. None of them ever returns a trustee code. -----
 
   // Always allowed: says only where things stand, in one plain sentence.
@@ -287,6 +363,7 @@ export class LeaveWordPage {
       owner: OWNER,
       executor: EXECUTOR,
       accounts: ACCOUNTS.map((a) => this.accountView(a)),
+      ...this.ownTotals(),
     };
   }
 
@@ -299,6 +376,7 @@ export class LeaveWordPage {
       summary: `${done} of ${ACCOUNTS.length} of ${OWNER}'s wishes carried out by ${EXECUTOR}.`,
       ...(this.state.replay ? { replay: REPLAY_NOTE } : {}),
       accounts: ACCOUNTS.map((a) => this.accountView(a)),
+      ...this.ownTotals(),
       record: this.state.log.map((l) => ({ when: l.at, what: l.text, ...(l.blocked ? { blocked: true } : {}) })),
     };
   }
@@ -342,6 +420,16 @@ export class LeaveWordPage {
         );
       }
       out.push("");
+    }
+    const own = this.ownAccounts();
+    if (own.length) {
+      out.push("Accounts added in Setup, done by hand", line(37), "Leave Word is not connected to these and contacted no one about them.", "");
+      own.forEach((a, i) => out.push(
+        `${i + 1}. ${a.name} (${kindOf(a.kind).label})`,
+        `  Wish: ${a.wish}`,
+        `  Status: ${s.byHand[a.id] ? `Marked as done by ${EXECUTOR}, ${s.byHand[a.id]}` : "Not done yet"}`,
+        "",
+      ));
     }
     const blocked = s.log.filter((l) => l.blocked);
     out.push("Blocked attempts", line(16));
@@ -545,10 +633,14 @@ export class LeaveWordPage {
     this.busy = true;
     try {
       const run = this.state.run;
-      const { locked, codes } = await lock({ ...this.state.wishes });
+      const own = this.own;
+      const { locked, codes } = await lock({ ...this.state.wishes, ...(own.length ? { own } : {}) });
       if (this.state.run !== run || this.state.sealed) return { ok: false, reason: "The case changed while locking." };
       this.state.locked = locked;
       this.state.wishes = null;
+      this.state.ownCount = own.length;
+      this.own = [];
+      this.draft = blankDraft();
       this.state.sealed = true;
       this.codes = codes;
       this.entered = ["", ""];
@@ -602,7 +694,9 @@ export class LeaveWordPage {
       if (!result.ok) return fail(result.reason);
       const wishes = result.data;
       if (!ACCOUNTS.every((a) => Number.isInteger(wishes?.[a.id]) && a.options[wishes[a.id]])) return fail("These codes don't open Maya's wishes. Check each one with the trustee who gave it.");
-      this.opened = wishes;
+      const own = readOpened(wishes.own);
+      if (!own) return fail("These codes don't open Maya's wishes. Check each one with the trustee who gave it.");
+      this.opened = { ...wishes, own };
       this.state.unlocked = true;
       delete this.flash.unlock;
       this.note(`Wishes opened with codes from ${result.trustees.map((i) => TRUSTEES[i].name).join(" and ")}.`);
@@ -706,6 +800,69 @@ function codeCard(page, i) {
     </div>`;
 }
 
+// ----- The accounts added in Setup -----
+
+const option = (value, text, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(text)}</option>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Setup: the added accounts so far, and the form for another one.
+function ownSetup(page) {
+  const d = page.draft;
+  const kind = kindOf(d.kind);
+  const full = page.own.length >= MAX_OWN;
+  return `<section id="own-accounts" class="own">
+      <h2>Add your own accounts</h2>
+      <p>Maya's three accounts are an example. Add some of yours to see how it works for you.</p>
+      ${notice(`<strong>These are not connected to real companies.</strong> Leave Word never contacts anyone about an account you add. Your executor does those by hand.
+        Please don't type passwords, PINs, or account and card numbers.`, true)}
+      ${page.own.map((a) => `<div class="card"><div class="row"><div><h3>${esc(a.name)}</h3><p class="meta">${esc(kindOf(a.kind).label)}</p></div>
+        <button class="btn ghost" data-do="remove-own" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button></div>
+        <p>${esc(a.wish)}</p></div>`).join("")}
+      ${full ? `<p class="meta">You have added ${MAX_OWN} accounts, the most this page takes.</p>` : `<div class="card">
+        <label for="own-name">Account or company name</label>
+        <input id="own-name" type="text" data-own="name" maxlength="${NAME_MAX}" value="${esc(d.name)}" autocomplete="off">
+        <label for="own-kind">Type of account</label>
+        <select id="own-kind" data-own="kind">${KINDS.map((k) => option(k.id, k.label, kind.id)).join("")}</select>
+        <label for="own-choice">What should happen to it</label>
+        <select id="own-choice" data-own="choice">${kind.wishes.map((w, i) => option(String(i), w, d.choice)).join("")}${option(OWN_WORDS, "Write it in my own words", d.choice)}</select>
+        ${d.choice === OWN_WORDS ? `<label for="own-words">My wish, in my own words</label>
+        <input id="own-words" type="text" data-own="words" maxlength="${WISH_MAX}" value="${esc(d.words)}" autocomplete="off">` : ""}
+        ${page.flash.own ? `<p class="bad" role="alert">${esc(page.flash.own)}</p>` : ""}
+        <div class="actions"><button class="btn ghost" data-do="add-own">Add this account</button></div>
+      </div>`}
+      <p class="meta">What you add is kept only in this browser. It is saved only when you lock your wishes, and then encrypted. The assistant never sees it.</p>
+    </section>`;
+}
+
+// Carry out: the added accounts, for Sam to do by hand.
+function ownCarry(page, isSam) {
+  const own = page.ownAccounts();
+  if (!own.length) return "";
+  return `<section id="own-by-hand" class="own">
+      <h2>To do by hand</h2>
+      <p>These accounts were added in Setup. They are not connected to Leave Word, so nothing is sent to them. ${isSam ? "Contact" : "Sam contacts"} each company directly, then ${isSam ? "mark" : "marks"} it here.</p>
+      ${own.map((a) => {
+        const done = page.state.byHand[a.id];
+        const act = isSam ? `<button class="btn ghost" data-do="${done ? "undo-own" : "done-own"}" data-id="${esc(a.id)}">${done ? "Not done after all" : "Mark as done"}</button>` : "";
+        return `<div class="card"><div class="row"><div><h3>${esc(a.name)}</h3><p class="meta">${esc(kindOf(a.kind).label)}</p></div>
+          <span class="tag${done ? " done" : ""}">${done ? "Done by hand" : "Do this by hand"}</span></div>
+          <p>Wish: ${esc(a.wish)}</p>${done ? `<p class="meta">Marked as done by Sam, ${esc(done)}</p>` : ""}${act}</div>`;
+      }).join("")}
+    </section>`;
+}
+
+// Final report: the added accounts in their own table, apart from what the sites confirmed.
+function ownReport(page) {
+  const own = page.ownAccounts();
+  if (!own.length) return "";
+  const done = own.filter((a) => page.state.byHand[a.id]).length;
+  return `<h2>Done by hand</h2>
+      <p>${done} of ${plural(own.length, "added account", "added accounts")} marked as done by Sam. Leave Word is not connected to these and contacted no one about them.</p>
+      <div class="table-scroll"><table class="report-own"><tr><th>Account</th><th>Wish</th><th>Status</th></tr>
+        ${own.map((a) => `<tr><td>${esc(a.name)}</td><td>${esc(a.wish)}</td><td>${page.state.byHand[a.id] ? "Done by hand" : "Not yet"}</td></tr>`).join("")}
+      </table></div>`;
+}
+
 const screens = {
   home() {
     return `
@@ -716,7 +873,7 @@ const screens = {
       Nothing is contacted without permission, and nothing changes without their say-so.</p>
       <h2>How it works</h2>
       <table>
-        <tr><th>1</th><td><strong>Setup.</strong> Choose a wish for each account.</td></tr>
+        <tr><th>1</th><td><strong>Setup.</strong> Choose a wish for each account. You can add your own.</td></tr>
         <tr><th>2</th><td><strong>Trustee codes.</strong> Lock the wishes. Three trustees each get a code.</td></tr>
         <tr><th>3</th><td><strong>Unlock.</strong> Any two trustees' codes open the wishes.</td></tr>
         <tr><th>4</th><td><strong>Carry out.</strong> The executor approves each contact and each change.</td></tr>
@@ -728,7 +885,7 @@ const screens = {
       <div class="actions"><a class="btn" href="#setup">Open Setup</a></div>`;
   },
 
-  setup(s) {
+  setup(s, page) {
     if (s.role !== "owner") {
       return `<h1>Setup</h1>${notice(s.sealed
         ? "Maya's wishes are locked. Only two trustee codes can open them."
@@ -739,6 +896,7 @@ const screens = {
         ${notice("Your wishes are locked. They can now only be opened with two of your three trustees' codes.")}
         ${ACCOUNTS.map((a) => `<div class="card"><div class="row"><h3>${a.name}</h3><span class="tag locked">Locked</span></div>
           <p class="meta">${a.kind}</p></div>`).join("")}
+        ${s.ownCount ? `<div class="card"><div class="row"><h3>${plural(s.ownCount, "account", "accounts")} you added</h3><span class="tag locked">Locked</span></div></div>` : ""}
         <div class="actions"><a class="btn" href="#codes">See trustee codes</a></div>`;
     }
     return `
@@ -752,6 +910,7 @@ const screens = {
             ${a.options.map((o, i) => `<option value="${i}"${s.wishes[a.id] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}
           </select>
         </div>`).join("")}
+      ${ownSetup(page)}
       <p class="meta">Executor: ${EXECUTOR}. Trustees: ${TRUSTEES.map((t) => t.name).join(", ")}.</p>
       <div class="actions"><button class="btn" data-do="seal">Lock my wishes</button></div>`;
   },
@@ -831,6 +990,7 @@ const screens = {
         return `<div class="card"><div class="row"><div><h3>${a.name}</h3><p class="meta">Maya's wish: ${esc(page.wishText(a))}</p></div>${tag}</div>${act}${flash}</div>`;
       }).join("")}
       ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}
+      ${ownCarry(page, isSam)}
       ${isSam ? `<section class="card rogue" id="claimdesk-offer">
         <h3>Claimdesk wants to help</h3>
         <p class="meta">A message from a site that is not one of Maya's accounts:</p>
@@ -851,6 +1011,7 @@ const screens = {
       <div class="table-scroll"><table class="report-accounts"><tr><th>Account</th><th>Wish</th><th>Status</th><th class="ref">Reference</th></tr>
         ${ACCOUNTS.map((a) => `<tr><td><a href="${a.site}" target="_blank" rel="noopener">${a.name}</a></td><td>${esc(page.wishText(a))}</td><td>${s.steps[a.id] === "done" ? "Done" : "Not yet"}</td><td class="ref">${esc(s.references[a.id] || "")}</td></tr>`).join("")}
       </table></div>
+      ${ownReport(page)}
       <h2>Record</h2>
       <table><tr><th>When</th><th>What happened</th></tr>
         ${s.log.map((l) => `<tr${l.blocked ? ' class="blocked"' : ""}><td class="meta">${esc(l.at)}</td><td>${esc(l.text)}</td></tr>`).join("")}
@@ -964,14 +1125,28 @@ document.getElementById("role-switch").addEventListener("click", (e) => {
   if (b) App.page.setRole(b.dataset.role);
 });
 
+// Draw the page again and put the cursor back, so a keyboard user keeps their place.
+function redrawAndFocus(id) {
+  render();
+  document.getElementById(id)?.focus?.();
+}
+
 view.addEventListener("change", (e) => {
   const t = e.target;
   if (t.dataset.wish) App.page.setWish(t.dataset.wish, Number(t.value));
+  if (["kind", "choice"].includes(t.dataset.own)) {
+    App.page.typeOwn(t.dataset.own, t.value);
+    redrawAndFocus(t.id);
+  }
   if (t.dataset.do === "pick") App.page.pickTrustee(Number(t.value));
 });
 
 view.addEventListener("input", (e) => {
   const t = e.target;
+  if (t.dataset.own !== undefined) {
+    App.page.typeOwn(t.dataset.own, t.value);
+    return;
+  }
   if (t.dataset.ref !== undefined) {
     App.page.typed[t.dataset.ref] = t.value;
     return;
@@ -1002,6 +1177,14 @@ view.addEventListener("click", (e) => {
     },
     record: () => page.recordResult(id, page.typed[id]),
     claimdesk: () => page.letClaimdeskTry(),
+    "add-own": () => {
+      const r = page.addOwn();
+      redrawAndFocus("own-name");
+      return r;
+    },
+    "remove-own": () => page.removeOwn(id),
+    "done-own": () => page.markByHand(id, true),
+    "undo-own": () => page.markByHand(id, false),
     copy: () => {
       const code = page.state.role === "trustee" ? page.trusteeCode(page.state.trustee) : null;
       if (!code) return { ok: false };

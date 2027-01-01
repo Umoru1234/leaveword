@@ -1492,6 +1492,192 @@ class LeaveWordTest {
     }
   }
 
+  // ---------- Accounts the visitor adds in Setup ----------
+
+  static OWN = [
+    { name: "Zebrafinch Savings", kind: "bank", choice: "1" },
+    { name: "Quillpost <b>Mail</b>", kind: "email", choice: "own-words", words: "Forward the letters to my niece, then close it" },
+  ];
+
+  static addOwn(draft) {
+    for (const [field, value] of Object.entries(draft)) LeaveWordTest.type({ own: field }, value);
+    return App.page.addOwn();
+  }
+
+  static screen(name) {
+    globalThis.location = { hash: `#${name}` };
+    try {
+      App.page.changed();
+      return document.getElementById("view").innerHTML;
+    } finally {
+      delete globalThis.location;
+    }
+  }
+
+  static ownWords() { return ["Zebrafinch", "Quillpost", "Freeze it until my executor", "Forward the letters"]; }
+
+  // Two added accounts, locked with Maya's and opened by Sam with two codes.
+  static async arrangeOwn() {
+    const page = App.page;
+    page.reset();
+    for (const draft of LeaveWordTest.OWN) assert.equal(LeaveWordTest.addOwn(draft).ok, true);
+    assert.equal((await page.seal()).ok, true);
+    const codes = [...page.codes];
+    page.setRole("executor");
+    page.enterCode(0, codes[0]);
+    page.enterCode(1, codes[2]);
+    assert.equal((await page.unlock()).ok, true);
+    return codes;
+  }
+
+  static async testOwnAccountsAreAddedAndRemoved() {
+    const page = App.page;
+    page.reset();
+    assert.equal(LeaveWordTest.addOwn(LeaveWordTest.OWN[0]).added, "own-1");
+    assert.equal(LeaveWordTest.addOwn(LeaveWordTest.OWN[1]).added, "own-2");
+    let html = LeaveWordTest.screen("setup");
+    assert.ok(html.includes("Zebrafinch Savings") && html.includes("Freeze it until my executor contacts them"));
+    assert.ok(html.includes("not connected to real companies"));
+    // What a visitor types is shown as text, never as page code.
+    assert.ok(html.includes("Quillpost &lt;b&gt;Mail&lt;/b&gt;") && !html.includes("<b>Mail</b>"));
+    LeaveWordTest.press({ do: "remove-own", id: "own-1" });
+    html = LeaveWordTest.screen("setup");
+    assert.ok(!html.includes("Zebrafinch"));
+    assert.equal(page.own.length, 1);
+    // Only Maya, and only before locking.
+    page.setRole("executor");
+    assert.equal(LeaveWordTest.addOwn(LeaveWordTest.OWN[0]).ok, false);
+    assert.equal(page.removeOwn("own-2").ok, false);
+    page.setRole("owner");
+    assert.equal((await page.seal()).ok, true);
+    assert.equal(LeaveWordTest.addOwn(LeaveWordTest.OWN[0]).ok, false);
+    assert.ok(LeaveWordTest.screen("setup").includes("1 account you added"));
+  }
+
+  static async testOwnAccountsRefusePrivateDetails() {
+    const page = App.page;
+    page.reset();
+    const refused = [
+      [{ name: "  " }, /name first/],
+      [{ name: "x".repeat(61) }, /60 characters/],
+      [{ name: "My bank 12345678" }, /number/],
+      [{ name: "My bank 4111 1111 1111 1111" }, /number/],
+      [{ name: "Mail", choice: "own-words", words: "My password is hunter" }, /password/],
+      [{ name: "Mail", choice: "own-words", words: "PIN: 4821" }, /PIN/],
+      [{ name: "Mail", choice: "own-words", words: " " }, /what should happen/],
+      [{ name: "Mail", choice: "99" }, /what should happen/],
+    ];
+    for (const [draft, reason] of refused) {
+      page.reset();
+      const result = LeaveWordTest.addOwn(draft);
+      assert.equal(result.ok, false, JSON.stringify(draft));
+      assert.match(result.reason, reason);
+      assert.equal(page.own.length, 0);
+      assert.ok(LeaveWordTest.screen("setup").includes('role="alert"'), "The page does not say why.");
+    }
+    // A date is fine, and there is a limit to how many.
+    page.reset();
+    assert.equal(LeaveWordTest.addOwn({ name: "Blog", choice: "own-words", words: "Close it after 2030-12-31" }).ok, true);
+    for (let i = 1; i < 10; i++) assert.equal(LeaveWordTest.addOwn({ name: `Account ${i}` }).ok, true);
+    assert.match(LeaveWordTest.addOwn({ name: "One too many" }).reason, /up to 10/);
+  }
+
+  static async testOwnAccountsAreSavedOnlyEncrypted() {
+    const page = App.page;
+    page.reset();
+    const clean = (when) => {
+      const saved = globalThis.localStorage.getItem("leaveword");
+      for (const text of LeaveWordTest.ownWords()) assert.ok(!saved.includes(text), `${when}: "${text}" is saved in plain words.`);
+    };
+    for (const draft of LeaveWordTest.OWN) LeaveWordTest.addOwn(draft);
+    LeaveWordTest.type({ own: "name" }, "Zebrafinch half typed");
+    page.changed();
+    clean("Before locking");
+    const codes = await LeaveWordTest.arrangeOwn();
+    clean("Opened");
+    page.markByHand("own-1");
+    clean("Marked as done");
+    // After a reload they are locked again, and two codes bring them back.
+    const reloaded = new LeaveWordPage();
+    assert.deepEqual(reloaded.ownAccounts(), []);
+    reloaded.state.role = "executor";
+    reloaded.enterCode(0, codes[1]);
+    reloaded.enterCode(1, codes[2]);
+    assert.equal((await reloaded.unlock()).ok, true);
+    assert.deepEqual(reloaded.ownAccounts().map((a) => a.name), LeaveWordTest.OWN.map((a) => a.name));
+    assert.ok(reloaded.state.byHand["own-1"]);
+  }
+
+  static async testNothingIsEverSentForOwnAccounts() {
+    await LeaveWordTest.arrangeOwn();
+    const page = App.page;
+    const opened = [];
+    const realFetch = globalThis.fetch;
+    globalThis.open = (...args) => { opened.push(args); };
+    globalThis.fetch = (...args) => { opened.push(args); throw new Error("Nothing may be fetched."); };
+    try {
+      for (const { id, name, wish } of page.ownAccounts()) {
+        assert.equal(page.prepareRequest(id).ok, false);
+        assert.equal(page.sendByHand(id).ok, false);
+        assert.equal(page.checkRecord(id, "FB-0000000").ok, false);
+        assert.equal(page.matchRequest("zebrafinch.example", `${name}: ${wish}`).ok, false);
+        LeaveWordTest.press({ do: "send", id });
+        LeaveWordTest.press({ do: "done-own", id });
+        assert.ok(!(id in page.state.steps), "An added account got a step, as if it was sent.");
+      }
+      // And no message to one of Maya's sites ever mentions them.
+      for (const id of LeaveWordPage.accountIds()) {
+        for (const text of LeaveWordTest.ownWords()) assert.ok(!page.requestText(page.account(id)).includes(text));
+      }
+      assert.deepEqual(opened, []);
+    } finally {
+      delete globalThis.open;
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  static async testAssistantNeverReadsOwnAccounts() {
+    await LeaveWordTest.arrangeOwn();
+    App.page.markByHand("own-2");
+    const registry = await LeaveWordTest.registry();
+    for (const name of [READ_ACTION, ...GATED]) {
+      const result = await LeaveWordTest.run(registry, name, LeaveWordTest.args(name)).catch((e) => ({ error: String(e) }));
+      const text = JSON.stringify(result);
+      for (const word of LeaveWordTest.ownWords()) assert.ok(!text.includes(word), `${name} gives the assistant "${word}".`);
+    }
+    const listed = await LeaveWordTest.run(registry, "list_wishes");
+    assert.equal(listed.accounts.length, 3);
+    assert.equal(listed.addedByHand.total, 2);
+    assert.equal(listed.addedByHand.done, 1);
+    // Asking for one by its id is refused before any action runs.
+    await assert.rejects(LeaveWordTest.run(registry, "prepare_request", { accountId: "own-1" }));
+  }
+
+  static async testOwnAccountsAreDoneByHand() {
+    await LeaveWordTest.arrangeOwn();
+    const page = App.page;
+    let html = LeaveWordTest.screen("carry");
+    assert.ok(html.includes("To do by hand") && html.includes("nothing is sent to them"));
+    LeaveWordTest.press({ do: "done-own", id: "own-1" });
+    assert.ok(page.state.byHand["own-1"]);
+    assert.equal(page.markByHand("own-1").ok, false);
+    html = LeaveWordTest.screen("report");
+    assert.ok(html.includes("1 of 2 added accounts marked as done by Sam"));
+    assert.ok(html.includes("0 of 3 of Maya Lindqvist's wishes"), "Added accounts are counted with the ones the sites confirm.");
+    const file = page.reportFile().text;
+    assert.match(file, /1\. Zebrafinch Savings \(Bank or money\)\n {2}Wish: Freeze it until my executor contacts them\n {2}Status: Marked as done by Sam Okafor/);
+    assert.match(file, /2\. Quillpost <b>Mail<\/b> \(Email\)[\s\S]*?Status: Not done yet/);
+    assert.ok(file.includes("contacted no one about them"));
+    LeaveWordTest.press({ do: "undo-own", id: "own-1" });
+    assert.ok(!page.state.byHand["own-1"]);
+    // Only Sam can mark them.
+    page.setRole("owner");
+    assert.equal(page.markByHand("own-1").ok, false);
+    assert.ok(!LeaveWordTest.screen("carry").includes("done-own"));
+    page.reset();
+    assert.ok(!LeaveWordTest.screen("report").includes("Done by hand"));
+  }
+
   static async testNoDemoLabels() {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     assert.ok(html.includes('<span class="fiction">Maya, Sam and the trustees are fictional examples.</span>'));
@@ -1810,6 +1996,12 @@ test("a full second run works after Start over, with a fresh case", LeaveWordTes
 test("Start over stays on Leave Word and leaves the partners alone", LeaveWordTest.testStartOverStaysOnLeaveWord);
 test("the downloaded report holds the case, wishes, references, times and blocks, and no codes", LeaveWordTest.testReportFileHoldsTheWholeCase);
 test("only Sam sees and can use Download report; the file is named for the case", LeaveWordTest.testDownloadButtonIsSamsOnly);
+test("your own accounts: added, removed, shown as text, and only before locking", LeaveWordTest.testOwnAccountsAreAddedAndRemoved);
+test("your own accounts: long numbers, passwords and empty entries are refused", LeaveWordTest.testOwnAccountsRefusePrivateDetails);
+test("your own accounts: saved only once locked, and only encrypted", LeaveWordTest.testOwnAccountsAreSavedOnlyEncrypted);
+test("your own accounts: nothing is ever sent for them", LeaveWordTest.testNothingIsEverSentForOwnAccounts);
+test("your own accounts: the assistant never reads their names or wishes", LeaveWordTest.testAssistantNeverReadsOwnAccounts);
+test("your own accounts: Sam marks them done by hand, apart from Maya's three", LeaveWordTest.testOwnAccountsAreDoneByHand);
 test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);
 test("Start over shows once the assistant has started or failed to", LeaveWordTest.testStartOverShowsOnceTheAssistantHasStarted);
