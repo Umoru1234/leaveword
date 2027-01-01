@@ -1,5 +1,5 @@
-// Times Leave Word's "Watch a full run" replay in headless Chrome, over the DevTools
-// protocol, with no packages. Each run loads the page, presses "Watch a full run", then
+// Times Leave Word's "Watch the demo" replay in headless Chrome, over the DevTools
+// protocol, with no packages. Each run loads the page, presses "Watch the demo", then
 // presses each Allow and Open card and "Confirm this change" in each account site's
 // window the moment it appears, and stops at "Replay finished". It records the time,
 // the references recorded, the Claimdesk block, and every host the page and its windows
@@ -90,10 +90,10 @@ async function oneRun(page, run) {
   const loaded = Date.now();
   let shown = false;
   while (!shown && Date.now() - loaded < 60_000) {
-    shown = await page.eval(`!!document.querySelector('#replay-start') && !document.querySelector('#replay-start').hidden`);
+    shown = await page.eval(`!!document.querySelector('#replay-start') && !document.querySelector('#replay-start').disabled && !document.querySelector('#reset').hidden`);
     if (!shown) await nap(100);
   }
-  if (!shown) return { run, finished: false, error: "Watch a full run never appeared" };
+  if (!shown) return { run, finished: false, error: "Watch the demo never appeared" };
   const buttonAfterMs = Date.now() - loaded;
 
   await page.eval(`document.querySelector('#replay-start').click()`);

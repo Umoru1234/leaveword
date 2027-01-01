@@ -32,7 +32,7 @@ export class WishWindow {
   static show(state, resolve) {
     state.resolve = resolve;
     document.title = `${CONFIG.name}: confirm a Leave Word request`;
-    WishWindow.addStyles();
+    const styled = WishWindow.addStyles();
     const header = document.createElement("header");
     header.className = "top";
     header.append(WishWindow.element("span", CONFIG.name, "brand"));
@@ -69,6 +69,15 @@ export class WishWindow {
     const title = intro.children[0];
     title.tabIndex = -1;
     title.focus?.();
+    // Stay blank until the stylesheet is in, so the window never shows undesigned.
+    const root = document.documentElement;
+    if (styled && root?.style) {
+      root.style.visibility = "hidden";
+      styled.then(() => {
+        root.style.visibility = "";
+        title.focus?.(); // a hidden heading cannot take focus
+      });
+    }
   }
 
   static confirm(state, box) {
@@ -113,11 +122,19 @@ export class WishWindow {
   }
 
   static addStyles() {
-    if (!document.head) return;
+    if (!document.head) return null;
     const sheet = document.createElement("link");
     sheet.rel = "stylesheet";
     sheet.href = new URL("../styles.css", import.meta.url).href;
+    // Ready when the stylesheet loads or fails, or after 1.5 seconds: a slow or missing
+    // file must never keep the visitor from seeing what they are asked to confirm.
+    const ready = new Promise((resolve) => {
+      sheet.addEventListener("load", resolve);
+      sheet.addEventListener("error", resolve);
+      setTimeout(resolve, 1500);
+    });
     document.head.append(sheet);
+    return ready;
   }
 
   static hostOf(origin) {

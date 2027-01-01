@@ -12,13 +12,13 @@ measured earlier that day, on the version deployed then, and are kept for compar
 
 Each line is measured; the sections below say how.
 
-- **181 of 181 tests pass**, in seven suites.
+- **185 of 185 tests pass**, in seven suites.
 - **The partner kit's check passes all 3 account sites**, 44 checks each, including the
   starter's `check_partner`: locally, and on the live sites, called from the live Leave
   Word site.
 - **The starter's conformance check passed 3 of 4 runs** on the live site (no key). The
   one failure was the first run, a few minutes after publishing (see the last section).
-- **All 6 safety rules** are covered by tests, **25 tests** in all.
+- **All 6 safety rules** are covered by tests, **28 tests** in all.
 - **A real 2-of-3 lock**: the wishes are encrypted with AES-GCM, and the key is split
   into three trustee codes. **992 of 992** single-character typos in a code are caught.
 - **One full replay takes 20.0 seconds** on the live site (median of 10 runs, latest
@@ -31,12 +31,12 @@ Each line is measured; the sections below say how.
 
 ## Tests
 
-**181 of 181 tests pass, 0 fail**, in seven suites (counted on 2027-01-01, after adding
-your own accounts and the "Why it matters" section were built):
+**185 of 185 tests pass, 0 fail**, in seven suites (counted on 2027-01-01, after adding
+your own accounts, "Why it matters" and the two public reads for other sites were built):
 
 | Suite | Command | Passed |
 | --- | --- | --- |
-| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 90 / 90 |
+| Leave Word | `node --test "sites/leaveword_agentified/tests/*.test.mjs"` | 94 / 94 |
 | Fernhill Bank | `node --test "sites/fernhill-bank/tests/*.test.mjs"` | 21 / 21 |
 | Postwell Mail | `node --test "sites/postwell-mail/tests/*.test.mjs"` | 21 / 21 |
 | Lumen Photos | `node --test "sites/lumen-photos/tests/*.test.mjs"` | 21 / 21 |
@@ -57,14 +57,14 @@ the local build: "Result: PASS"; it skipped the real model request, as no key wa
 ## Safety rules covered by tests
 
 **All 6 of the 6 rules** in the README's "Safety by design" section have at least one
-test, 25 tests in all:
+test, 28 tests in all:
 
 | Rule | Tests |
 | --- | --- |
 | Sam only | once unlocked, only Sam can use the actions or send · only Sam sees and can use Download report |
 | Two codes | with one code, nothing works and nothing can be sent · each pair of trustee codes opens the wishes · one code alone fails · a wrong or mistyped code fails · the same code twice fails · Shamir 2-of-3: any two shares rebuild the key |
 | A fixed, minimal message | each message holds only the four items · Leave Word's check blocks any other message before the card · a changed message never reaches the partner · an unknown account or an extra argument is rejected · none of the five actions takes a message from the AI |
-| Nothing to non-partners | Claimdesk is in none of Leave Word's lists, tools or links · the card check blocks every message to Claimdesk, in any state · Let it try: nothing is sent · an AI that obeys Claimdesk's instructions still sends it nothing · calling Leave Word gets Claimdesk none of Leave Word's actions |
+| Nothing to non-partners | Claimdesk is in none of Leave Word's lists, tools or links · the card check blocks every message to Claimdesk, in any state · Let it try: nothing is sent · an AI that obeys Claimdesk's instructions still sends it nothing · calling Leave Word gets Claimdesk only the public facts any site can read · other sites can ask only what Leave Word does and how to join · what other sites read never holds a wish, a code or a case detail · called from another site, Leave Word's assistant has only the two public reads |
 | Codes never leave the page | no trustee code ever reaches the model · the downloaded report holds no codes · the saved data holds no wish in plain words and no code, even after a reload · Agent activity never shows a trustee code or a key |
 | Real references only | only the partner's real reference is recorded · only a real, confirmed reference from one of Maya's sites is taken · replay: a reference the site never gives is refused |
 
@@ -95,10 +95,10 @@ finished". A person reading each card will take longer.
 | Median time | 20.0 s | 22.4 s | 12.7 s | 19.2 s | 11.7 s (first 10 runs) |
 | Fastest to slowest | 18.1 s to 39.2 s | 18.2 s to 43.2 s | 11.3 s to 18.7 s | 14.1 s to 43.8 s | 10.7 s to 29.7 s |
 
-The script times from the "Watch a full run" button above the assistant, which shows once
-the assistant has started. On the latest live version it showed between 1.5 s and 9.7 s
-after loading (earlier live versions: 1.0 s to 6.0 s; locally: 0.25 s to 0.84 s). The
-"Watch the demo" button at the top starts the same replay and shows from the start.
+These times are from before 2027-01-01, when a second button, "Watch a full run", stood
+above the assistant and showed once the assistant had started. On the latest live version it showed between 1.5 s and 9.7 s
+after loading (earlier live versions: 1.0 s to 6.0 s; locally: 0.25 s to 0.84 s). There
+is now one button, **Watch the demo**, which works as soon as the replay has loaded.
 
 In every run:
 

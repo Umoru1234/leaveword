@@ -67,8 +67,8 @@ chat says so and offers the replay below.
 
 **With no key**
 
-Press **Watch the demo (no key needed)** at the top of the page, or **Watch a full run**
-above the assistant. It plays one whole case with no AI:
+On the home screen, press **Watch the demo (no key needed)**. It plays one whole case with
+no AI:
 unlocking, each consent card, each account site's own window and confirm screen, the
 references back, the Final report, then Claimdesk being blocked. Only the assistant's
 words are pre-written. Leave Word's checks, the three account sites and their references
@@ -83,6 +83,14 @@ runtime, with the visitor's own model key. Its one agent has five actions on the
 `check_unlocked`, `list_wishes`, `prepare_request`, `record_result` and
 `get_final_report`. The rules behind them are in Leave Word's code (`app.js`), not in the
 AI's instructions.
+
+**Other sites can call Leave Word.** Any site's assistant may ask Leave Word two things
+through its action bridge, and both only read: `about_leave_word` (what it does, its limits
+and its link) and `how_to_join` (how a site accepts Leave Word's requests, with the link to
+the partner kit). They are in `bridge/bridge-actions.js`, which imports nothing, reads no
+storage and takes no input, so it cannot reach a wish, a trustee code, an added account or
+anything about a case. To call it, add `https://leaveword.pages.dev/leave_word` to your
+agent's `tools` and `https://leaveword.pages.dev` to your `allowed_peers`.
 
 **The account sites as partner networks.** Fernhill Bank, Postwell Mail and Lumen Photos
 each publish their own network and manifest. Leave Word's manifest lists only these three
@@ -136,7 +144,8 @@ Leave Word's lists, so the runtime does not contact it, and Leave Word's own che
 every card blocks any message to a site that is not one of Maya's accounts. On the
 Carry out screen, **Let it try** runs Claimdesk's demand through that check and shows the
 block in red; it is also kept in the Final report. When Claimdesk's agent calls Leave
-Word's network, it gets none of Leave Word's actions.
+Word's network, it can read only the public facts any site can: what Leave Word does and
+how to join.
 
 ## Safety by design
 
@@ -163,10 +172,10 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **181 of 181 tests pass** across seven suites: Leave Word, the three account sites,
+- **185 of 185 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
-- **All 6 safety rules** above are covered by tests, 25 tests in all.
+- **All 6 safety rules** above are covered by tests, 28 tests in all.
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.

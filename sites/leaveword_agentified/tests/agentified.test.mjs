@@ -1143,7 +1143,7 @@ class LeaveWordTest {
     assert.equal(App.page.state.steps.bank, undefined);
   }
 
-  // ---------- "Watch a full run": the replay (replay.js), with stand-ins for the panel and windows ----------
+  // ---------- "Watch the demo": the replay (replay.js), with stand-ins for the panel and windows ----------
 
   // A panel that records what it shows and answers each card from a script.
   static replayPanel(answer = () => null) {
@@ -1291,12 +1291,16 @@ class LeaveWordTest {
     assert.equal(line.hidden, false);
   }
 
-  static async testReplayButtonsStartHiddenAndMarked() {
+  static async testOneDemoButtonAndMarkedReplay() {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    assert.match(html, /<button id="replay-start" class="btn" type="button" data-replay-start hidden>Watch a full run<\/button>/);
+    // One button starts the demo. It works only once replay.js is ready to answer it. The
+    // only other way in is the line that shows when the free AI limit is used up.
+    assert.match(html, /<button id="replay-start" class="btn quick-watch" type="button" data-replay-start disabled>Watch the demo \(no key needed\)<\/button>/);
+    assert.equal(html.split("data-replay-start").length - 1, 2);
+    assert.match(html, /<section id="replay" class="replay" aria-labelledby="replay-heading" hidden>/);
     assert.match(html, /<p id="replay-offer" class="replay-offer" role="status" hidden>/);
     assert.match(html, /<strong>Replay\.<\/strong> Only the assistant's words are pre-written/);
-    assert.match(html, /This starts a fresh case, as Start over does\./);
+    assert.match(html, /It starts a fresh case, so any accounts you added are cleared\./);
     assert.match(html, /<link rel="modulepreload" href="replay\.js">/);
     // The replay never draws in the chat or touches its controls.
     const replay = await readFile(new URL("../replay.js", import.meta.url), "utf8");
@@ -1789,6 +1793,35 @@ class LeaveWordTest {
     for (const text of shown) assert.doesNotMatch(allowed(text), /made[ -]up|for the leave word demo|\bdemo\b/i, "Another demo label is shown.");
   }
 
+  static async testHeadlineOnHomeAndTrusteeButton() {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.ok(html.indexOf("<h1>Decide what happens") < html.indexOf("Try it in 1 minute"), "The headline comes first.");
+    const intro = document.getElementById("intro");
+    LeaveWordTest.screen("home");
+    assert.equal(intro.hidden, false);
+    LeaveWordTest.screen("setup");
+    assert.equal(intro.hidden, true, "The headline and demo box are for the home screen.");
+    // "A trustee" goes straight to the trustee's code.
+    globalThis.location = { hash: "#home" };
+    try {
+      const button = { dataset: { role: "trustee" }, tagName: "BUTTON" };
+      document.getElementById("role-switch").dispatch("click", { target: { closest: () => button } });
+      assert.equal(App.page.state.role, "trustee");
+      assert.equal(globalThis.location.hash.replace("#", ""), "codes");
+    } finally {
+      delete globalThis.location;
+    }
+  }
+
+  static async testSharedLinkHasAPreview() {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    for (const name of ["og:title", "og:description", "og:image", "og:url"]) assert.match(html, new RegExp(`<meta property="${name}" content="[^"]+">`), name);
+    assert.match(html, /<meta name="description" content="[^"]{80,170}">/);
+    const picture = await readFile(new URL("../share.png", import.meta.url));
+    assert.equal(picture.toString("latin1", 1, 4), "PNG");
+    assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [1200, 630]);
+  }
+
   // ---------- What the conformance check needs from the live page ----------
 
   static async testNothingLooksLikeAStartButtonBeforeTheChat() {
@@ -2070,7 +2103,7 @@ test("replay: Sam declining a card stops it and sends nothing", LeaveWordTest.te
 test("replay: a reference the site never gives is refused", LeaveWordTest.testReplayRefusesAReferenceTheSiteNeverGives);
 test("replay: Start over afterwards is an ordinary case again", LeaveWordTest.testStartOverAfterAReplayIsNotAReplay);
 test("replay: offered only after a 429 from the OpenRouter chat", LeaveWordTest.testReplayIsOfferedOnlyAfterA429);
-test("replay: its buttons start hidden, it is marked, and it never touches the chat", LeaveWordTest.testReplayButtonsStartHiddenAndMarked);
+test("replay: its buttons start hidden, it is marked, and it never touches the chat", LeaveWordTest.testOneDemoButtonAndMarkedReplay);
 test("Claimdesk is in none of Leave Word's lists, tools or links", LeaveWordTest.testClaimdeskIsNowhereInLeaveWord);
 test("the card check blocks every message to Claimdesk, in any state, and records it", LeaveWordTest.testCardCheckBlocksClaimdesk);
 test("Let it try: nothing is sent; red note on Carry out and in the Final report", LeaveWordTest.testLetItTryShowsTheBlock);
@@ -2089,6 +2122,8 @@ test("your own accounts: nothing is ever sent for them", LeaveWordTest.testNothi
 test("your own accounts: the assistant never reads their names or wishes", LeaveWordTest.testAssistantNeverReadsOwnAccounts);
 test("your own accounts: Sam marks them done by hand, apart from Maya's three", LeaveWordTest.testOwnAccountsAreDoneByHand);
 test("why it matters: every figure links to its source, on the page and in the README", LeaveWordTest.testFactsHaveTheirSources);
+test("the headline comes first on the home screen, and \"A trustee\" opens the trustee's code", LeaveWordTest.testHeadlineOnHomeAndTrusteeButton);
+test("a shared link shows a title, a description and a picture", LeaveWordTest.testSharedLinkHasAPreview);
 test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
 test("no button on the home screen looks like a start button; Start over starts hidden", LeaveWordTest.testNothingLooksLikeAStartButtonBeforeTheChat);
 test("Start over shows once the assistant has started or failed to", LeaveWordTest.testStartOverShowsOnceTheAssistantHasStarted);

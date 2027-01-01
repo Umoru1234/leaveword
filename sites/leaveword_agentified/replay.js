@@ -1,4 +1,4 @@
-// "Watch a full run": a replay with no AI. Leave Word's own code, not part of runtime/.
+// "Watch the demo": a replay with no AI. Leave Word's own code, not part of runtime/.
 //
 // For judges and visitors without an AI key, or whose free AI limit is used up. It plays
 // one complete case on this page: Maya locks her wishes, two trustees give Sam their
@@ -308,14 +308,11 @@ export class Replay {
   static install(doc = globalThis.document, win = globalThis.window) {
     if (Replay.installed) return;
     Replay.installed = true;
-    for (const b of doc.querySelectorAll("[data-replay-start]")) b.addEventListener("click", () => Replay.start(doc, win));
+    for (const b of doc.querySelectorAll("[data-replay-start]")) {
+      b.addEventListener("click", () => Replay.start(doc, win));
+      b.disabled = false; // off until now, so an early press is never lost
+    }
     Replay.watchForLimit(win, doc);
-  }
-
-  /** Show the "Watch a full run" button once the assistant has started or failed to. */
-  static reveal(doc = globalThis.document) {
-    const button = doc.querySelector("#replay-start");
-    if (button) button.hidden = false;
   }
 
   /**
@@ -359,7 +356,9 @@ export class Replay {
     for (const b of doc.querySelectorAll("[data-replay-start]")) b.disabled = true;
     const ui = new ReplayView(root);
     ui.clear();
-    doc.querySelector("#replay")?.scrollIntoView?.({ block: "start" });
+    const panel = doc.querySelector("#replay");
+    if (panel) panel.hidden = false;
+    panel?.scrollIntoView?.({ block: "start" });
     try {
       await Replay.play({ ui, bridge: new SiteBridge(win), page: App.page, show: App.show });
     } catch (error) {

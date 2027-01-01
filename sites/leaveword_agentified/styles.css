@@ -225,18 +225,21 @@ body { padding-bottom: 160px; }
 .fiction { display: block; margin-bottom: .5rem; color: var(--ink-soft); font-size: 13px; }
 
 
-/* ---------- Replay ("Watch a full run", replay.js): no AI, marked as a replay ---------- */
+/* ---------- Replay ("Watch the demo", replay.js): no AI, marked as a replay ---------- */
+.intro { max-width: 44rem; margin: 0 auto; padding: 3rem 2rem 0; }
+.intro:not([hidden]) ~ main { padding-top: 0; }
+@media (max-width: 600px) { .intro { padding: 2rem 1.25rem 0; } }
 .quick {
-  max-width: 60rem; margin: 1rem auto 0; padding: 1rem 1.25rem;
+  margin: 1.5rem 0 0; padding: 1rem 1.25rem;
   border-left: 3px solid var(--accent); background: var(--accent-wash);
   border-radius: 0 var(--radius) var(--radius) 0;
   font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .quick h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
-.quick ol { margin: 0 0 .5rem; padding-left: 1.25rem; }
-.quick li { margin-bottom: .35rem; }
+.quick details { margin-top: .75rem; }
+.quick summary { cursor: pointer; color: var(--accent); }
+.quick details p { margin-top: .4rem; }
 .quick p { margin: 0; }
-.quick .quick-what { margin: 0 0 .75rem; }
 .quick .actions { margin: 0 0 .9rem; }
 .quick-watch { font-size: 17px; padding: .8rem 1.4rem; }
 @media (max-width: 600px) { .quick-watch { width: 100%; } }
@@ -258,7 +261,6 @@ body { padding-bottom: 160px; }
 .act-addr { color: var(--ink-soft); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .act-ref { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
 .act-replay { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
-@media (max-width: 64rem) { .quick { margin-left: 1rem; margin-right: 1rem; } }
 
 .replay {
   max-width: 60rem; margin: 0 auto; padding: 3rem 2rem 1rem;

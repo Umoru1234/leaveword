@@ -722,7 +722,7 @@ export class LeaveWordPage {
     return { ok: true, run, caseNumber: this.caseNumber() };
   }
 
-  // "Watch a full run" (replay.js): a fresh case, as Start over makes, marked as a replay.
+  // "Watch the demo" (replay.js): a fresh case, as Start over makes, marked as a replay.
   startReplay() {
     const fresh = this.reset();
     this.state.replay = true;
@@ -879,11 +879,6 @@ export const FACTS = [
 const screens = {
   home() {
     return `
-      <h1>Decide what happens to your online life.</h1>
-      <p class="lead">Leave Word keeps your wishes for each account under lock.
-      Three people you trust each hold one code. Any two codes open your wishes. One code alone cannot.</p>
-      <p>When the time comes, your executor carries out each wish, one account at a time.
-      Nothing is contacted without permission, and nothing changes without their say-so.</p>
       <section id="why">
         <h2>Why it matters</h2>
         <p>When someone dies, their family has to sort out every account they left, and often nobody knows what the person wanted.</p>
@@ -1132,6 +1127,8 @@ function render() {
   const name = currentScreen();
   const draw = screens[name] || screens.home;
   view.innerHTML = draw(page.state, page);
+  // The headline and the demo box belong to the home screen.
+  document.getElementById("intro").hidden = draw !== screens.home;
   for (const a of document.getElementById("steps").querySelectorAll("a")) {
     a.classList.toggle("here", a.getAttribute("href") === "#" + name);
   }
@@ -1144,7 +1141,10 @@ function render() {
 
 document.getElementById("role-switch").addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (b) App.page.setRole(b.dataset.role);
+  if (!b) return;
+  App.page.setRole(b.dataset.role);
+  // A trustee has one thing to do here: their code.
+  if (b.dataset.role === "trustee") App.show("codes");
 });
 
 // Draw the page again and put the cursor back, so a keyboard user keeps their place.

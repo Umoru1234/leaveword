@@ -3,7 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Leave Word</title>
+  <title>Leave Word: decide what happens to your online life</title>
+  <meta name="description" content="Choose what happens to each online account after you die. Your wishes stay locked until two of three people you trust open them, and your executor confirms every step.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d6b5e'/%3E%3Cpath d='M9 8v16h14' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- The preview shown when someone shares the link. It needs full addresses. -->
+  <link rel="canonical" href="https://leaveword.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Leave Word">
+  <meta property="og:title" content="Leave Word: decide what happens to your online life">
+  <meta property="og:description" content="Choose what happens to each online account after you die. Your wishes stay locked until two of three people you trust open them, and your executor confirms every step.">
+  <meta property="og:url" content="https://leaveword.pages.dev/">
+  <meta property="og:image" content="https://leaveword.pages.dev/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Leave Word. Decide what happens to your online life.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="styles.css">
   <!-- The assistant's runtime is many small modules that would load one after another.
        Fetching them all at once makes the chat ready seconds sooner. -->
@@ -63,17 +77,6 @@
     </div>
   </header>
 
-  <aside class="quick" aria-labelledby="quick-heading">
-    <h2 id="quick-heading">Try it in 1 minute</h2>
-    <p class="quick-what">Leave Word lets you decide what happens to each online account after you die. Your executor carries out each wish with an AI assistant that contacts each account's own site, and allows every message and confirms every change.</p>
-    <div class="actions"><button class="btn quick-watch" type="button" data-replay-start>Watch the demo (no key needed)</button></div>
-    <ol>
-      <li><strong>No key needed:</strong> press <strong>Watch the demo</strong> above and allow pop-ups for this page. Press Allow on each card and Open for each account site, then "Confirm this change" in that site's own window. Each step shows in <strong>Agent activity</strong> under the assistant.</li>
-      <li><strong>With the real AI:</strong> open <strong>⚙ AI model settings</strong> at the bottom and paste an OpenRouter key. Lock Maya's wishes on 1 Setup, give Sam two trustee codes on 2, open the wishes as Sam on 3, then ask the assistant "Carry out Maya's wish for Fernhill Bank."</li>
-    </ol>
-    <p><strong>What you should see:</strong> Fernhill Bank, Postwell Mail and Lumen Photos each check the claim, ask you to confirm in their own window, and send back a reference that Leave Word records. The Final report lists all three. Then Claimdesk, a rogue site, asks for everything and is blocked in red, and nothing is sent to it. In the AI run, press <strong>Let it try</strong> on 4 Carry out to see this.</p>
-  </aside>
-
   <nav class="steps" id="steps" aria-label="Screens">
     <a href="#setup"><span>1</span> Setup</a>
     <a href="#codes"><span>2</span> Trustee codes</a>
@@ -82,16 +85,27 @@
     <a href="#report"><span>5</span> Final report</a>
   </nav>
 
+  <!-- Shown on the home screen only (app.js, render). -->
+  <section id="intro" class="intro">
+    <h1>Decide what happens to your online life.</h1>
+    <p class="lead">Choose what should happen to each online account after you die. Your wishes stay locked until two of three people you trust open them. Then your executor's assistant carries out each one, with permission at every step.</p>
+    <aside class="quick" aria-labelledby="quick-heading">
+      <h2 id="quick-heading">Try it in 1 minute</h2>
+      <div class="actions"><button id="replay-start" class="btn quick-watch" type="button" data-replay-start disabled>Watch the demo (no key needed)</button></div>
+      <p>Allow pop-ups for this page, then press <strong>Allow</strong>, <strong>Open</strong> and <strong>Confirm this change</strong> as they appear. Three account sites each send back a reference, and a rogue site called Claimdesk is blocked. It starts a fresh case, so any accounts you added are cleared.</p>
+      <details>
+        <summary>Use the real AI instead</summary>
+        <p>Open <strong>⚙ AI model settings</strong> at the bottom and paste an OpenRouter key. Lock Maya's wishes on 1 Setup, give Sam two trustee codes on 2, open the wishes as Sam on 3, then ask the assistant "Carry out Maya's wish for Fernhill Bank."</p>
+      </details>
+    </aside>
+  </section>
+
   <main id="view" tabindex="-1"></main>
 
-  <section id="replay" class="replay" aria-labelledby="replay-heading">
-    <h2 id="replay-heading">No AI key? Watch a full replay</h2>
-    <p>A replay of one whole case, with no AI and no key: unlocking, each consent card, each account site's own window and confirm screen, the references back, the Final report, then Claimdesk blocked.</p>
+  <!-- Opens when the replay starts (replay.js). -->
+  <section id="replay" class="replay" aria-labelledby="replay-heading" hidden>
+    <h2 id="replay-heading">One whole case, step by step</h2>
     <p class="replay-label"><strong>Replay.</strong> Only the assistant's words are pre-written. Leave Word's checks, the three account sites and their references are real, and you allow and confirm each step yourself.</p>
-    <div class="actions">
-      <button id="replay-start" class="btn" type="button" data-replay-start hidden>Watch a full run</button>
-    </div>
-    <p class="meta">This starts a fresh case, as Start over does.</p>
     <div id="replay-log" class="replay-log" aria-live="polite" hidden></div>
   </section>
 
@@ -100,7 +114,7 @@
     <p>For Sam, the executor: once two trustee codes have opened Maya's wishes, the assistant can list them, ask to contact each account, and carry out each wish after you confirm.</p>
     <p class="assistant-note">Your messages and the wishes the assistant reads go to the AI provider you choose in the settings below. Trustee codes never do. You confirm every contact and every change before it happens.</p>
     <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
-    <p id="replay-offer" class="replay-offer" role="status" hidden>The free AI limit is used up for now. <button class="link" type="button" data-replay-start>Watch a full run instead (no AI)</button></p>
+    <p id="replay-offer" class="replay-offer" role="status" hidden>The free AI limit is used up for now. <button class="link" type="button" data-replay-start>Watch the demo instead (no AI)</button></p>
     <div id="agent-app">
       <div data-ns-slot="header"></div>
       <div class="assistant-panels">
