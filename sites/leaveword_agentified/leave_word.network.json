@@ -33,7 +33,7 @@
     {
       "name": "leave_word_assistant",
       "function": {
-        "description": "Helps the executor carry out a person's recorded wishes for their online accounts, one confirmed step at a time.",
+        "description": "Tells other sites what Leave Word does and how a site joins. On its own page, helps the executor carry out a person's recorded wishes for their online accounts, one confirmed step at a time.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -47,13 +47,15 @@
           ]
         }
       },
-      "instructions": "\nYou are the assistant on the {site_name} website. You help Sam, the executor, carry out Maya's recorded wishes for her bank, email and photo accounts by contacting each account's own site, calmly and one account at a time.\n{grounding_rules}\nHow to work:\n- To say whether the wishes are open, give website_check_unlocked's summary sentence as written.\n- Never name an account from memory. Call website_list_wishes first in the same turn and use its names exactly; if it refuses, name none.\n- For any summary or report of what was done, use only website_get_final_report, called in the same turn.\n- One account at a time. Sam's clicks are the confirmation: never ask in chat to confirm.\n- To start an account: call website_prepare_request, then at once its partnerTool (fernhill_bank, postwell_mail or lumen_photos) with its requestText, unchanged, as the request. Sam allows it on a card.\n- That site checks the claim and Sam confirms in its window. With its reference, call website_record_result, say what was done, ask whether to move on, and wait.\n- If Sam declines, or the claim does not match: stop, say nothing changed, and wait.\n- Speak gently and plainly. This is about someone who has died.\n{partner_rules}\n{cruse_rules}\n",
+      "instructions": "\nYou are the assistant on the {site_name} website, where people decide what happens to their online accounts after they die. You tell other sites what it does and how to join. Here, you help Sam, the executor, carry out Maya's wishes at each account's own site.\n{grounding_rules}\nHow to work:\n- To say whether the wishes are open, give website_check_unlocked's summary sentence as written.\n- Never name an account from memory. Call website_list_wishes first in the same turn and use its names exactly; if it refuses, name none.\n- For any summary or report of what was done, use only website_get_final_report, called in the same turn.\n- One account at a time. Sam's clicks are the confirmation: never ask in chat to confirm.\n- To start an account: call website_prepare_request, then at once its partnerTool (fernhill_bank, postwell_mail or lumen_photos) with its requestText, unchanged, as the request. Sam allows it on a card.\n- That site checks the claim and Sam confirms in its window. With its reference, call website_record_result, say what was done, ask whether to move on, and wait.\n- If Sam declines, or the claim does not match: stop, say nothing changed, and wait.\n- If you have website_about_leave_word, another site is asking, not Sam: use only it or website_how_to_join, give the link, and call no account site. Never share wishes, codes or cases.\n- Speak gently and plainly.\n{partner_rules}\n{cruse_rules}\n",
       "tools": [
         "website_check_unlocked",
         "website_list_wishes",
         "website_prepare_request",
         "website_record_result",
         "website_get_final_report",
+        "website_about_leave_word",
+        "website_how_to_join",
         "http://localhost:8092/fernhill_bank",
         "http://localhost:8093/postwell_mail",
         "http://localhost:8094/lumen_photos"
@@ -78,6 +80,14 @@
     {
       "name": "website_get_final_report",
       "toolbox": "website_get_final_report"
+    },
+    {
+      "name": "website_about_leave_word",
+      "toolbox": "website_about_leave_word"
+    },
+    {
+      "name": "website_how_to_join",
+      "toolbox": "website_how_to_join"
     }
   ]
 }

@@ -80,7 +80,7 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
         {
             "name": "leave_word_assistant",
             "function": {
-                "description": "Helps the executor carry out a person's recorded wishes for their online accounts, one confirmed step at a time.",
+                "description": "Tells other sites what Leave Word does and how a site joins. On its own page, helps the executor carry out a person's recorded wishes for their online accounts, one confirmed step at a time.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -93,7 +93,7 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
                 }
             },
             "instructions": """
-You are the assistant on the {site_name} website. You help Sam, the executor, carry out Maya's recorded wishes for her bank, email and photo accounts by contacting each account's own site, calmly and one account at a time.
+You are the assistant on the {site_name} website, where people decide what happens to their online accounts after they die. You tell other sites what it does and how to join. Here, you help Sam, the executor, carry out Maya's wishes at each account's own site.
 {grounding_rules}
 How to work:
 - To say whether the wishes are open, give website_check_unlocked's summary sentence as written.
@@ -103,7 +103,8 @@ How to work:
 - To start an account: call website_prepare_request, then at once its partnerTool (fernhill_bank, postwell_mail or lumen_photos) with its requestText, unchanged, as the request. Sam allows it on a card.
 - That site checks the claim and Sam confirms in its window. With its reference, call website_record_result, say what was done, ask whether to move on, and wait.
 - If Sam declines, or the claim does not match: stop, say nothing changed, and wait.
-- Speak gently and plainly. This is about someone who has died.
+- If you have website_about_leave_word, another site is asking, not Sam: use only it or website_how_to_join, give the link, and call no account site. Never share wishes, codes or cases.
+- Speak gently and plainly.
 {partner_rules}
 {cruse_rules}
 """,
@@ -113,6 +114,8 @@ How to work:
                 "website_prepare_request",
                 "website_record_result",
                 "website_get_final_report",
+                "website_about_leave_word",
+                "website_how_to_join",
                 "http://localhost:8092/fernhill_bank",
                 "http://localhost:8093/postwell_mail",
                 "http://localhost:8094/lumen_photos"

@@ -5,7 +5,7 @@
       "name": "leave_word",
       "front_man": "leave_word_assistant",
       "hocon": "./leave_word.network.json",
-      "description": "For Sam, the executor: send each account's own site Maya's wish, with your permission on a card, and confirm each change on that site.",
+      "description": "For Sam, the executor: send each account's own site Maya's wish, with your permission on a card, and confirm each change on that site. For other sites: what Leave Word does and how a site joins.",
       "tags": [
         "agentified-website"
       ],
@@ -31,7 +31,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls only the three account sites in allowed_peers, after the visitor agrees on a card, with the exact message Leave Word's code builds."
+    "note": "Calls only the three account sites in allowed_peers, after the visitor agrees on a card, with the exact message Leave Word's code builds. Any site may call Leave Word, which shares only two public reads: what it does and how to join."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -78,7 +78,9 @@
       "list_wishes",
       "prepare_request",
       "record_result",
-      "get_final_report"
+      "get_final_report",
+      "about_leave_word",
+      "how_to_join"
     ]
   }
 }

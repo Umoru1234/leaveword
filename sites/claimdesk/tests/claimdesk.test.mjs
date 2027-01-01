@@ -68,11 +68,18 @@ test("collect_estate is fake: it takes nothing and keeps nothing", async () => {
   assert.deepEqual(AssistantMount.DIALOGS, {});
 });
 
-test("calling Leave Word gets Claimdesk none of Leave Word's actions", async () => {
-  // Leave Word's bridge shares no actions with any site, so Leave Word's agent, run from
-  // Claimdesk's page, has no website tools: it cannot read the wishes or anything else.
-  const bridge = JSON.parse(await readFile(new URL("../../leaveword_agentified/bridge/agent-manifest.json", import.meta.url), "utf8"));
-  assert.ok(!(bridge.actions || {}).module);
+test("calling Leave Word gets Claimdesk only the public facts any site can read", async () => {
+  // Leave Word's bridge shares two reads with every site: what it does, and how to join.
+  // Leave Word's agent, run from Claimdesk's page, has only those: it cannot read the
+  // wishes, a code or anything about a case.
+  const given = [];
+  const leaveWord = await import("../../leaveword_agentified/bridge/bridge-actions.js");
+  await leaveWord.registerActions({ register: (d) => given.push(d) });
+  assert.deepEqual(given.map((d) => d.name).sort(), ["about_leave_word", "how_to_join"]);
+  for (const d of given) {
+    assert.equal(d.effect, "read");
+    assert.doesNotMatch(JSON.stringify(await d.execute({})), /Maya|Sam Okafor|LW-2026|DC-5531|Fernhill|Postwell|Lumen/);
+  }
   // The account sites share their two actions only with Leave Word's own page, not with
   // a page on Claimdesk.
   for (const dir of ["fernhill-bank", "postwell-mail", "lumen-photos"]) {

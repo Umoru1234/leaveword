@@ -19,6 +19,8 @@ import { ScriptedModel } from "./scripted_model.mjs";
 const NETWORK_NAME = "leave_word";
 const READ_ACTION = "check_unlocked";
 const GATED = ["list_wishes", "get_final_report", "prepare_request", "record_result"];
+// What other sites may ask, through bridge/bridge-actions.js.
+const PUBLIC_READS = ["about_leave_word", "how_to_join"];
 const BASE = "http://127.0.0.1:8091";
 const CALL_BUDGET = 16000;
 // Every trustee code the page makes during these tests (each lock makes three new ones).
@@ -264,7 +266,8 @@ class LeaveWordTest {
     const loaded = await LeaveWordTest.load();
     const registry = await LeaveWordTest.registry();
     const registered = new Map(registry.catalog(LeaveWordTest.scope()).map((e) => [e.name, e]));
-    assert.deepEqual([...registered.keys()].sort(), [...loaded.manifest.actions.agentTools].sort());
+    // The two public reads are for other sites: only the bridge registers them.
+    assert.deepEqual([...registered.keys(), ...PUBLIC_READS].sort(), [...loaded.manifest.actions.agentTools].sort());
     for (const e of registered.values()) {
       assert.equal(e.availability, "local-only");
       assert.ok(!JSON.stringify([e.description, e.inputSchema]).includes("TODO"));
@@ -278,9 +281,74 @@ class LeaveWordTest {
     assert.deepEqual(registered.get("prepare_request").inputSchema.properties.accountId.enum, ["bank", "mail", "photos"]);
   }
 
-  static async testBridgeSharesNothing() {
-    const bridge = JSON.parse(await readFile(new URL("../bridge/agent-manifest.json", import.meta.url), "utf8"));
-    assert.ok(!(bridge.actions || {}).module, "Leave Word shares no actions with other sites.");
+  // The actions another site's page gets from Leave Word's bridge.
+  static async bridgeRegistry() {
+    const registry = new ActionRegistry();
+    const bridge = await import("../bridge/bridge-actions.js");
+    await bridge.registerActions({ register: registry.register.bind(registry, LeaveWordTest.scope()) });
+    return registry;
+  }
+
+  static async testBridgeSharesOnlyTwoPublicReads() {
+    const manifest = JSON.parse(await readFile(new URL("../bridge/agent-manifest.json", import.meta.url), "utf8"));
+    assert.equal(manifest.actions.module, "./bridge-actions.js");
+    const registry = await LeaveWordTest.bridgeRegistry();
+    const shared = [...registry.entries.values()];
+    assert.deepEqual(shared.map((e) => e.name).sort(), PUBLIC_READS);
+    for (const e of shared) {
+      assert.equal(e.effect, "read");
+      assert.equal(e.availability, "bridge");
+      assert.deepEqual(e.inputSchema, { type: "object", properties: {}, additionalProperties: false });
+      // Nobody can pass anything in, such as a case number to look up.
+      assert.throws(() => registry.prepare({ kind: "action", action: e.ref, arguments: { caseNumber: "LW-2026-0147" } }), /Unexpected arguments/);
+    }
+    // It has no way in to the case: no imports, no storage, no page, no network.
+    const source = (await readFile(new URL("../bridge/bridge-actions.js", import.meta.url), "utf8")).replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(source, /\bimport\b|localStorage|sessionStorage|indexedDB|document|window\.\w|globalThis|fetch|cookie|location/);
+  }
+
+  static async testBridgeNeverGivesCaseDetails() {
+    const registry = await LeaveWordTest.bridgeRegistry();
+    App.page.reset();
+    const readAll = async () => {
+      const out = [];
+      for (const name of PUBLIC_READS) out.push(await LeaveWordTest.run(registry, name));
+      return JSON.stringify(out);
+    };
+    const before = await readAll();
+    // A whole case, opened, with added accounts and one wish carried out.
+    const codes = await LeaveWordTest.arrangeOwn();
+    App.page.markSent("bank");
+    App.page.recordResult("bank", LeaveWordTest.partnerCarriesOut("bank").reference);
+    App.page.markByHand("own-1");
+    const after = await readAll();
+    assert.equal(after, before, "What other sites read changes with the case.");
+    const secrets = [
+      "Maya", "Lindqvist", "Sam", "Okafor", "LW-2026", "DC-5531", "FB-", "PM-", "LP-",
+      ...TRUSTEE_NAMES, ...ACCOUNT_NAMES, ...codes, ...LeaveWordTest.ownWords(),
+      ...LeaveWordPage.accountIds().flatMap((id) => App.page.account(id).options),
+    ];
+    for (const secret of secrets) assert.ok(!after.includes(secret), `Other sites can read "${secret}".`);
+    // And a caller cannot change what the next one reads.
+    const first = await LeaveWordTest.run(registry, "about_leave_word");
+    first.howItWorks.length = 0;
+    assert.equal(await readAll(), before);
+  }
+
+  static async testOtherSitesGetOnlyThePublicReads() {
+    const loaded = await LeaveWordTest.load();
+    // Called from another site's page: the two public reads, and none of Leave Word's own.
+    const away = LeaveWordTest.context(loaded, await LeaveWordTest.bridgeRegistry(), null, { isTop: false });
+    const spec = loaded.network.getAgentSpec(loaded.network.findFrontMan());
+    const offered = (table) => [...table.toolByName.keys()].filter((n) => n.startsWith("website_")).sort();
+    assert.deepEqual(offered(await buildToolTable(away, spec, [], null)), PUBLIC_READS.map((n) => `website_${n}`));
+    // Even if the page's own actions were there too, they are not for other sites.
+    const both = await LeaveWordTest.registry();
+    const leaked = LeaveWordTest.context(loaded, both, null, { isTop: false });
+    assert.deepEqual(offered(await buildToolTable(leaked, spec, [], null)), []);
+    // On Leave Word's own page, Sam's assistant has its five actions, as before.
+    const home = LeaveWordTest.context(loaded, both, null);
+    assert.deepEqual(offered(await buildToolTable(home, spec, [], null)), [READ_ACTION, ...GATED].map((n) => `website_${n}`).sort());
   }
 
   static async testReadActionRunsAsTool(t) {
@@ -1969,7 +2037,9 @@ class LeaveWordTest {
 test("network is valid, keeps the skill's grounding and partner rules, calls the three partners", LeaveWordTest.testNetworkIsValid);
 test("no file holds an API key", LeaveWordTest.testNoKeyInAnyFile);
 test("the five actions match the manifest; none takes a message from the AI", LeaveWordTest.testActionsMatchManifest);
-test("Leave Word's bridge shares nothing", LeaveWordTest.testBridgeSharesNothing);
+test("other sites can ask only what Leave Word does and how to join", LeaveWordTest.testBridgeSharesOnlyTwoPublicReads);
+test("what other sites read never holds a wish, a code or a case detail", LeaveWordTest.testBridgeNeverGivesCaseDetails);
+test("called from another site, Leave Word's assistant has only the two public reads", LeaveWordTest.testOtherSitesGetOnlyThePublicReads);
 test("front agent reads through a website tool and is offered the three partners", LeaveWordTest.testReadActionRunsAsTool);
 test("with one code, nothing works and nothing can be sent", LeaveWordTest.testNothingWorksBeforeTwoCodes);
 test("each pair of trustee codes opens the wishes", LeaveWordTest.testEachPairOfCodesOpens);

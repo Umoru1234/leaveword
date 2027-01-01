@@ -82,6 +82,9 @@ export function buildLive() {
     if (existsSync(path.join(from, ".built-by-build-partners"))) {
       BridgePreload.apply(to);
       BridgePreload.liveAddress(to);
+    } else if (existsSync(path.join(to, "bridge", "bridge-actions.js"))) {
+      // Leave Word's own bridge: name its files up front for the sites that call it.
+      BridgePreload.apply(to);
     }
     const warnings = out.split("\n").filter((l) => /WARN|ERROR/.test(l) && !/works only on this machine/.test(l));
     console.log(`${s.project} (${s.live}): dist/live/${s.dir}${warnings.length ? "\n  " + warnings.join("\n  ") : ""}`);
