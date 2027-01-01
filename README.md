@@ -199,7 +199,8 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
   them. You can add the company's website, and Sam gets a link to go and contact them. Sam
   then types in the reference they gave, if any, and marks the account done. The final
   report lists these separately, and says the reference was typed in by Sam. The assistant
-  is told only how many there are, never their names, wishes, links or references.
+  is told only how many there are, never their names, wishes, links or references. A typed
+  reference is saved in this browser without the company's name, and it is not encrypted.
 - **Free AI models with a daily limit.** When OpenRouter's free limit runs out, the AI run
   stops until the next day (or you use a paid key), and the page offers the replay.
 - **No sign-in.** "Demo: view as" lets anyone act as Maya, a trustee or Sam. "Sam only" means
