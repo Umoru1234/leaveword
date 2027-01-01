@@ -1,5 +1,5 @@
 // Leave Word, with an assistant. Plain JavaScript, no frameworks.
-import { blankDraft, KINDS, kindOf, MAX_OWN, NAME_MAX, OWN_WORDS, readDraft, readOpened, WISH_MAX } from "./own-accounts.js";
+import { blankDraft, KINDS, kindOf, MAX_OWN, NAME_MAX, OWN_WORDS, readDraft, readOpened, readReference, REFERENCE_MAX, SITE_MAX, siteName, WISH_MAX } from "./own-accounts.js";
 import { partnerReference } from "./reference.js";
 import { CODES_NEEDED, lock, open as openLock, tidyCode, wellFormedTrustees } from "./trustee-lock.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
@@ -74,6 +74,7 @@ const START = {
   wishes: { bank: 0, mail: 0, photos: 0 }, // Maya's draft; cleared once locked
   ownCount: 0,        // how many accounts were added in Setup, once locked. Never their names.
   byHand: {},         // per added account's id: when Sam marked it done by hand
+  byHandRefs: {},     // per added account's id: the reference Sam typed, if the company gave one
   sealed: false,
   locked: null,       // once sealed: the encrypted wishes, {iv, data}. Never a key or code.
   unlocked: false,
@@ -268,14 +269,24 @@ export class LeaveWordPage {
 
   // Sam did one added account by hand, or takes that back. The saved record names it only
   // by its number, since the record is not encrypted.
-  markByHand(id, done = true) {
+  markByHand(id, done = true, typedReference = "") {
     const gate = this.gate();
     if (!gate.ok) return gate;
     const n = this.ownAccounts().findIndex((a) => a.id === id) + 1;
     if (!n) return { ok: false, reason: "Unknown account." };
     if (!!this.state.byHand[id] === done) return { ok: false, reason: done ? "Already marked as done." : "Not marked as done." };
-    if (done) this.state.byHand[id] = new Date().toLocaleString();
-    else delete this.state.byHand[id];
+    if (done) {
+      const read = readReference(typedReference);
+      if (!read.ok) return read;
+      this.state.byHand[id] = new Date().toLocaleString();
+      if (read.reference) this.state.byHandRefs[id] = read.reference;
+      delete this.typed[id];
+    } else {
+      // Back in the box, so Sam can correct it.
+      if (this.state.byHandRefs[id]) this.typed[id] = this.state.byHandRefs[id];
+      delete this.state.byHandRefs[id];
+      delete this.state.byHand[id];
+    }
     this.note(`Sam marked added account ${n} as ${done ? "done by hand" : "not done yet"}. Leave Word did not contact anyone about it.`);
     this.changed();
     return { ok: true };
@@ -427,7 +438,9 @@ export class LeaveWordPage {
       own.forEach((a, i) => out.push(
         `${i + 1}. ${a.name} (${kindOf(a.kind).label})`,
         `  Wish: ${a.wish}`,
+        ...(a.site ? [`  Website: ${a.site}`] : []),
         `  Status: ${s.byHand[a.id] ? `Marked as done by ${EXECUTOR}, ${s.byHand[a.id]}` : "Not done yet"}`,
+        ...(s.byHandRefs[a.id] ? [`  Reference, typed in by ${EXECUTOR}: ${s.byHandRefs[a.id]}`] : []),
         "",
       ));
     }
@@ -825,6 +838,9 @@ const progress = (done, total) => `<div class="progress" aria-hidden="true">${Ar
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Setup: the added accounts so far, and the form for another one.
+// The company's website as a link. noreferrer, so the company can't see where Sam came from.
+const siteLink = (a, text = siteName(a.site), cls = "") => `<a${cls ? ` class="${cls}"` : ""} href="${esc(a.site)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+
 function ownSetup(page) {
   const d = page.draft;
   const kind = kindOf(d.kind);
@@ -832,9 +848,10 @@ function ownSetup(page) {
   return `<section id="own-accounts" class="own">
       <h2>Add your own accounts</h2>
       <p>Maya's three accounts are an example. Add some of yours to see how it works for you.</p>
-      ${notice(`<strong>These are not connected to real companies.</strong> Leave Word never contacts anyone about an account you add. Your executor does those by hand.
+      ${notice(`<strong>These are not connected to real companies.</strong> Leave Word never contacts anyone about an account you add. Your executor does those by hand, so add the company's website and they will have a link to go and contact them.
         Please don't type passwords, PINs, or account and card numbers.`, true)}
-      ${page.own.map((a) => `<div class="card">${cardTop(ownIcon(a.kind), esc(a.name), esc(a.wish),
+      <p>When you lock your wishes, the same three trustee codes lock these accounts too, so they don't get codes of their own.</p>
+      ${page.own.map((a) => `<div class="card">${cardTop(ownIcon(a.kind), esc(a.name), `${esc(a.wish)}${a.site ? `<br>Website: ${siteLink(a)}` : ""}`,
         `<button class="btn ghost" data-do="remove-own" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>`)}</div>`).join("")}
       ${full ? `<p class="meta">You have added ${MAX_OWN} accounts, the most this page takes.</p>` : `<div class="card">
         <div class="two"><div>
@@ -844,6 +861,8 @@ function ownSetup(page) {
         <label for="own-kind">Type of account</label>
         <select id="own-kind" data-own="kind">${KINDS.map((k) => option(k.id, k.label, kind.id)).join("")}</select>
         </div></div>
+        <label for="own-site">The company's website or contact page (you can leave this empty)</label>
+        <input id="own-site" type="text" inputmode="url" data-own="site" maxlength="${SITE_MAX}" value="${esc(d.site)}" placeholder="www.example.com/contact" autocomplete="off" autocapitalize="none" spellcheck="false">
         <label for="own-choice">What should happen to it</label>
         <select id="own-choice" data-own="choice">${kind.wishes.map((w, i) => option(String(i), w, d.choice)).join("")}${option(OWN_WORDS, "Write it in my own words", d.choice)}</select>
         ${d.choice === OWN_WORDS ? `<label for="own-words">My wish, in my own words</label>
@@ -862,12 +881,24 @@ function ownCarry(page, isSam) {
   return `<section id="own-by-hand" class="own">
       <h2>To do by hand</h2>
       <p>These accounts were added in Setup. They are not connected to Leave Word, so nothing is sent to them. ${isSam ? "Contact" : "Sam contacts"} each company directly, then ${isSam ? "mark" : "marks"} it here.</p>
+      ${isSam ? `<p class="meta">A reference you type is kept in this browser without the company's name. It isn't encrypted, so please type only the reference.</p>` : ""}
       ${own.map((a) => {
         const done = page.state.byHand[a.id];
-        const act = isSam ? `<button class="btn ghost" data-do="${done ? "undo-own" : "done-own"}" data-id="${esc(a.id)}">${done ? "Not done after all" : "Mark as done"}</button>` : "";
+        const given = page.state.byHandRefs[a.id];
+        const flash = page.flash[a.id] ? `<p class="bad" role="alert">${esc(page.flash[a.id])}</p>` : "";
+        let act = "";
+        if (isSam && done) {
+          act = `<button class="btn ghost" data-do="undo-own" data-id="${esc(a.id)}">Not done after all</button>`;
+        } else if (isSam) {
+          act = `${a.site ? `<p>${siteLink(a, `Go to ${siteName(a.site)}`, "btn ghost")}</p>` : ""}
+            <label for="ref-${esc(a.id)}">Reference they gave you (if any)</label>
+            <input id="ref-${esc(a.id)}" type="text" data-ref="${esc(a.id)}" maxlength="${REFERENCE_MAX}" value="${esc(page.typed[a.id] || "")}" autocomplete="off">
+            ${flash}
+            <div class="actions"><button class="btn" data-do="done-own" data-id="${esc(a.id)}">Mark as done</button></div>`;
+        }
         return `<div class="card">${cardTop(ownIcon(a.kind), esc(a.name), `Wish: ${esc(a.wish)}`,
           `<span class="tag${done ? " done" : ""}">${done ? "Done by hand" : "Do this by hand"}</span>`)}
-          ${done ? `<p class="meta">Marked as done by Sam, ${esc(done)}</p>` : ""}${act}</div>`;
+          ${done ? `<p class="meta">Marked as done by Sam, ${esc(done)}${given ? `<br>Reference, typed in by Sam: <strong>${esc(given)}</strong>` : ""}</p>` : ""}${act}</div>`;
       }).join("")}
     </section>`;
 }
@@ -879,8 +910,8 @@ function ownReport(page) {
   const done = own.filter((a) => page.state.byHand[a.id]).length;
   return `<h2>Done by hand</h2>
       <p>${done} of ${plural(own.length, "added account", "added accounts")} marked as done by Sam. Leave Word is not connected to these and contacted no one about them.</p>
-      <div class="table-scroll"><table class="report-own stack"><tr><th>Account</th><th>Wish</th><th>Status</th></tr>
-        ${own.map((a) => `<tr><td>${esc(a.name)}</td><td data-label="Wish">${esc(a.wish)}</td><td class="status" data-label="Status">${page.state.byHand[a.id] ? "Done by hand" : "Not yet"}</td></tr>`).join("")}
+      <div class="table-scroll"><table class="report-own stack"><tr><th>Account</th><th>Wish</th><th>Status</th><th>Reference, typed in by Sam</th></tr>
+        ${own.map((a) => `<tr><td>${a.site ? siteLink(a, a.name) : esc(a.name)}</td><td data-label="Wish">${esc(a.wish)}</td><td class="status" data-label="Status">${page.state.byHand[a.id] ? "Done by hand" : "Not yet"}</td><td data-label="Reference, typed in by Sam">${esc(page.state.byHandRefs[a.id] || "")}</td></tr>`).join("")}
       </table></div>`;
 }
 
@@ -958,6 +989,7 @@ const screens = {
     if (s.role === "owner") {
       return `<h1>Trustee codes</h1>
         <p class="lead">Each trustee has been given one code. You never see them, and no one person can open your wishes.</p>
+        ${s.ownCount ? `<p>The same codes also open the ${plural(s.ownCount, "account", "accounts")} you added, so there is no separate code for ${s.ownCount === 1 ? "it" : "them"}.</p>` : ""}
         ${TRUSTEES.map((t) => `<div class="card">${cardTop(icon("person"), t.name, t.relation, `<span class="tag done">Code given</span>`)}</div>`).join("")}`;
     }
     if (s.role === "trustee") {
@@ -1254,7 +1286,7 @@ view.addEventListener("click", (e) => {
       return r;
     },
     "remove-own": () => page.removeOwn(id),
-    "done-own": () => page.markByHand(id, true),
+    "done-own": () => page.markByHand(id, true, page.typed[id]),
     "undo-own": () => page.markByHand(id, false),
     copy: () => {
       const code = page.state.role === "trustee" ? page.trusteeCode(page.state.trustee) : null;

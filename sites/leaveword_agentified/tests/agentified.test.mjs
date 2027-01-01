@@ -1567,7 +1567,7 @@ class LeaveWordTest {
   // ---------- Accounts the visitor adds in Setup ----------
 
   static OWN = [
-    { name: "Zebrafinch Savings", kind: "bank", choice: "1" },
+    { name: "Zebrafinch Savings", kind: "bank", choice: "1", site: "www.zebrafinch-savings.example/contact" },
     { name: "Quillpost <b>Mail</b>", kind: "email", choice: "own-words", words: "Forward the letters to my niece, then close it" },
   ];
 
@@ -1586,7 +1586,7 @@ class LeaveWordTest {
     }
   }
 
-  static ownWords() { return ["Zebrafinch", "Quillpost", "Freeze it until my executor", "Forward the letters"]; }
+  static ownWords() { return ["Zebrafinch", "Quillpost", "Freeze it until my executor", "Forward the letters", "zebrafinch-savings"]; }
 
   // Two added accounts, locked with Maya's and opened by Sam with two codes.
   static async arrangeOwn() {
@@ -1710,12 +1710,13 @@ class LeaveWordTest {
 
   static async testAssistantNeverReadsOwnAccounts() {
     await LeaveWordTest.arrangeOwn();
-    App.page.markByHand("own-2");
+    App.page.markByHand("own-2", true, "QP-REF-77");
     const registry = await LeaveWordTest.registry();
     for (const name of [READ_ACTION, ...GATED]) {
       const result = await LeaveWordTest.run(registry, name, LeaveWordTest.args(name)).catch((e) => ({ error: String(e) }));
       const text = JSON.stringify(result);
       for (const word of LeaveWordTest.ownWords()) assert.ok(!text.includes(word), `${name} gives the assistant "${word}".`);
+      assert.ok(!text.includes("QP-REF-77"), `${name} gives the assistant a typed reference.`);
     }
     const listed = await LeaveWordTest.run(registry, "list_wishes");
     assert.equal(listed.accounts.length, 3);
@@ -1737,7 +1738,7 @@ class LeaveWordTest {
     assert.ok(html.includes("1 of 2 added accounts marked as done by Sam"));
     assert.ok(html.includes("0 of 3 of Maya Lindqvist's wishes"), "Added accounts are counted with the ones the sites confirm.");
     const file = page.reportFile().text;
-    assert.match(file, /1\. Zebrafinch Savings \(Bank or money\)\n {2}Wish: Freeze it until my executor contacts them\n {2}Status: Marked as done by Sam Okafor/);
+    assert.match(file, /1\. Zebrafinch Savings \(Bank or money\)\n {2}Wish: Freeze it until my executor contacts them\n {2}Website: https:\/\/www\.zebrafinch-savings\.example\/contact\n {2}Status: Marked as done by Sam Okafor/);
     assert.match(file, /2\. Quillpost <b>Mail<\/b> \(Email\)[\s\S]*?Status: Not done yet/);
     assert.ok(file.includes("contacted no one about them"));
     LeaveWordTest.press({ do: "undo-own", id: "own-1" });
@@ -1748,6 +1749,52 @@ class LeaveWordTest {
     assert.ok(!LeaveWordTest.screen("carry").includes("done-own"));
     page.reset();
     assert.ok(!LeaveWordTest.screen("report").includes("Done by hand"));
+  }
+
+  static async testOwnAccountWebsiteIsASafeLink() {
+    const { readSite, readOpened } = await import("../own-accounts.js");
+    const good = { "": "", "example.com": "https://example.com/", "www.example.com/contact?topic=death": "https://www.example.com/contact?topic=death", "http://example.co.uk": "http://example.co.uk/", "example.com:8443/help": "https://example.com:8443/help" };
+    for (const [typed, site] of Object.entries(good)) assert.deepEqual(readSite(typed), { ok: true, site }, typed);
+    for (const typed of ["javascript:alert(1)", "data:text/html,hi", "file:///C:/x", "mailto:a@example.com", "just words", "localhost", "192.168.0.1", "https://sam:secret@example.com", `example.com/${"x".repeat(200)}`]) {
+      assert.equal(readSite(typed).ok, false, typed);
+    }
+    // A link in opened wishes is checked again. A bad one is dropped and the account stays.
+    const kept = readOpened([{ id: "own-1", name: "A", kind: "bank", wish: "Close it", site: "javascript:alert(1)" }, { id: "own-2", name: "B", kind: "bank", wish: "Close it" }]);
+    assert.deepEqual(kept.map((a) => a.site), ["", ""]);
+
+    await LeaveWordTest.arrangeOwn();
+    const html = LeaveWordTest.screen("carry");
+    assert.ok(html.includes('href="https://www.zebrafinch-savings.example/contact" target="_blank" rel="noopener noreferrer">Go to zebrafinch-savings.example</a>'));
+    App.page.reset();
+    LeaveWordTest.addOwn({ name: "A", site: "javascript:alert(1)" });
+    assert.match(LeaveWordTest.screen("setup"), /role="alert">That doesn&#39;t look like a website|role="alert">That doesn't look like a website/);
+  }
+
+  static async testSamTypesTheReferenceTheyGave() {
+    await LeaveWordTest.arrangeOwn();
+    const page = App.page;
+    // A card number is refused and nothing is marked. A real reference is kept as typed.
+    page.typed["own-1"] = "4111 1111 1111 1111";
+    LeaveWordTest.press({ do: "done-own", id: "own-1" });
+    assert.ok(!page.state.byHand["own-1"]);
+    assert.match(LeaveWordTest.screen("carry"), /looks like a card number/);
+    page.typed["own-1"] = " ZF <b>20417</b> ";
+    LeaveWordTest.press({ do: "done-own", id: "own-1" });
+    assert.ok(page.state.byHand["own-1"]);
+    for (const name of ["carry", "report"]) {
+      const html = LeaveWordTest.screen(name);
+      assert.ok(html.includes("ZF &lt;b&gt;20417&lt;/b&gt;") && !html.includes("<b>20417"), name);
+      assert.match(html, /typed in by Sam/, "The page must say who typed it.");
+    }
+    assert.match(page.reportFile().text, /Reference, typed in by Sam Okafor: ZF <b>20417<\/b>/);
+    // It never counts as a reference from one of Maya's sites, and never enters the record.
+    assert.deepEqual(Object.keys(page.state.references), []);
+    assert.ok(!JSON.stringify(page.state.log).includes("20417"));
+    LeaveWordTest.press({ do: "undo-own", id: "own-1" });
+    assert.equal(page.state.byHandRefs["own-1"], undefined);
+    assert.equal(page.typed["own-1"], "ZF <b>20417</b>", "It goes back in the box to correct.");
+    page.reset();
+    assert.deepEqual(page.state.byHandRefs, {});
   }
 
   static async testFactsHaveTheirSources() {
@@ -2163,6 +2210,8 @@ test("your own accounts: long numbers, passwords and empty entries are refused",
 test("your own accounts: saved only once locked, and only encrypted", LeaveWordTest.testOwnAccountsAreSavedOnlyEncrypted);
 test("your own accounts: nothing is ever sent for them", LeaveWordTest.testNothingIsEverSentForOwnAccounts);
 test("your own accounts: the assistant never reads their names or wishes", LeaveWordTest.testAssistantNeverReadsOwnAccounts);
+test("your own accounts: the company's website is a safe link for Sam", LeaveWordTest.testOwnAccountWebsiteIsASafeLink);
+test("your own accounts: Sam types in the reference the company gave", LeaveWordTest.testSamTypesTheReferenceTheyGave);
 test("your own accounts: Sam marks them done by hand, apart from Maya's three", LeaveWordTest.testOwnAccountsAreDoneByHand);
 test("why it matters: every figure links to its source, on the page and in the README", LeaveWordTest.testFactsHaveTheirSources);
 test("the headline comes first on the home screen, and \"A trustee\" opens the trustee's code", LeaveWordTest.testHeadlineOnHomeAndTrusteeButton);
