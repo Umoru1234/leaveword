@@ -48,7 +48,8 @@ test("no local address is left in any live file, except README serve commands", 
       if (!/\.(js|mjs|json|hocon|html|css)$/.test(file)) continue;
       const text = readFileSync(file, "utf8");
       assert.doesNotMatch(text, /127\.0\.0\.1|localhost|\[::1\]|:809[1-5]\b/, `${path.relative(LIVE, file)} still has a local address.`);
-      assert.doesNotMatch(text, /netlify\.app/, `${path.relative(LIVE, file)} points at a deleted Netlify site.`);
+      // Next of Kin is another team's live site. Any other Netlify address is one of ours, deleted.
+      assert.doesNotMatch(text.replaceAll("next-of-kin-india.netlify.app", ""), /netlify\.app/, `${path.relative(LIVE, file)} points at a deleted Netlify site.`);
     }
   }
 });
@@ -59,14 +60,16 @@ test("the sites in sites/ keep their local addresses", () => {
   assert.ok(!app.includes("netlify.app") && !app.includes("pages.dev"));
 });
 
-test("Leave Word calls the three live partners, and only them", () => {
+const NEXT_OF_KIN = "https://next-of-kin-india.netlify.app";
+
+test("Leave Word calls the three live partners and Next of Kin, and only them", () => {
   const manifest = json("leaveword_agentified", "agent-manifest.json");
   const partners = ["fernhill-bank", "postwell-mail", "lumen-photos"].map((d) => byDir[d]);
-  assert.deepEqual(manifest.allowed_peers, partners.map((p) => p.live));
+  assert.deepEqual(manifest.allowed_peers, [...partners.map((p) => p.live), NEXT_OF_KIN]);
   const network = json("leaveword_agentified", "leave_word.network.json");
   const front = network.tools.find((t) => t.name === "leave_word_assistant");
-  assert.deepEqual(front.tools.filter((t) => t.startsWith("http")), partners.map((p) => `${p.live}/${p.network}`));
-  assert.deepEqual(Object.keys(network.link_labels), partners.map((p) => `${p.live}/${p.network}`));
+  assert.deepEqual(front.tools.filter((t) => t.startsWith("http")), [...partners.map((p) => `${p.live}/${p.network}`), `${NEXT_OF_KIN}/next_of_kin`]);
+  assert.deepEqual(Object.keys(network.link_labels), [...partners.map((p) => `${p.live}/${p.network}`), `${NEXT_OF_KIN}/next_of_kin`]);
   const app = read("leaveword_agentified", "app.js");
   for (const p of partners) assert.ok(app.includes(`site: "${p.live}/"`), `${p.dir} site link`);
   assert.ok(app.includes(`host: "${new URL(byDir.claimdesk.live).host}"`), "Claimdesk's live host for the block note");

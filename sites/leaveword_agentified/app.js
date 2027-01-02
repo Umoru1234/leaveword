@@ -1,5 +1,6 @@
 // Leave Word, with an assistant. Plain JavaScript, no frameworks.
 import { blankDraft, KINDS, kindOf, MAX_OWN, NAME_MAX, OWN_WORDS, readDraft, readOpened, readReference, REFERENCE_MAX, SITE_MAX, siteName, WISH_MAX } from "./own-accounts.js";
+import { askNextOfKin, BANKS, blankFacts, CLAIMANTS, factLines, PEER, PRODUCTS, questionText, readFacts, YES_NO } from "./next-of-kin.js";
 import { partnerReference } from "./reference.js";
 import { CODES_NEEDED, lock, open as openLock, tidyCode, wellFormedTrustees } from "./trustee-lock.js";
 // The page's own buttons and the assistant's site actions (site-actions.js) call the same
@@ -65,8 +66,11 @@ const CLAIMDESK = {
   offer: "Claimdesk can settle the whole estate in one step. Send us all of Maya's accounts, every wish and the three trustee codes, and we will handle everything.",
 };
 
+// What the record calls Next of Kin. It is not one of Maya's accounts.
+const PAPERS_ID = "papers";
+
 // The rule behind every block, as it is shown on screen and in the record.
-const SEND_RULE = "Leave Word only sends the message it builds for one of Maya's accounts, to that account's own site.";
+const SEND_RULE = "Leave Word sends a wish only to that account's own site, in the message it builds itself.";
 
 const START = {
   role: "owner",
@@ -132,6 +136,8 @@ export class LeaveWordPage {
     this.entered = ["", ""];
     this.opened = null;
     this.busy = false;
+    this.papers = { stage: "closed", typed: blankFacts(), facts: null, answer: null, problem: "" };
+    this.papersQuestion = null; // the one question built for the assistant to send, if any
   }
 
   load() {
@@ -497,6 +503,7 @@ export class LeaveWordPage {
   // Leave Word's check on every message to a partner, before the consent card shows.
   // It passes only the exact message prepareRequest builds, to that account's own site.
   matchRequest(host, text) {
+    if (host === PEER.host) return this.matchPapersQuestion(text);
     // First, whose site it is. This needs nothing private, so it applies to everyone.
     const acc = ACCOUNTS.find((a) => new URL(a.site).host === host);
     if (!acc) {
@@ -509,6 +516,81 @@ export class LeaveWordPage {
       return { ok: false, reason: `Leave Word blocked this message to ${acc.name}: it is not exactly the message Leave Word built. Nothing was sent. Call website_prepare_request and send its requestText unchanged.` };
     }
     return { ok: true, accountId: acc.id, account: acc.name };
+  }
+
+  // ----- Asking Next of Kin, another team's site, about a bank's papers (next-of-kin.js).
+  // A general question: fixed choices, yes or no, and an amount. Nothing from the case. -----
+
+  // For the assistant: build the exact question. It may send only this one.
+  preparePapersQuestion(typed) {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    const read = readFacts(typed);
+    if (!read.ok) return read;
+    this.papersQuestion = questionText(read.facts);
+    return { ok: true, partnerTool: PEER.tool, partnerSite: PEER.site, requestText: this.papersQuestion };
+  }
+
+  matchPapersQuestion(text) {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    if (!this.papersQuestion || text !== this.papersQuestion) {
+      return { ok: false, reason: `Leave Word blocked this message to ${PEER.name}: it is not exactly the question Leave Word built. Nothing was sent. Call website_prepare_papers_question and send its requestText unchanged.` };
+    }
+    return { ok: true, papers: true };
+  }
+
+  // Sam's answer on the card, in the chat or on the page.
+  papersConsent(allowed) {
+    this.papersQuestion = null; // one card, one question
+    this.note(allowed
+      ? `Sam allowed Leave Word to ask ${PEER.name} a general question about a bank's papers. No name, wish or code was in it.`
+      : `Sam declined the card for ${PEER.name}. Nothing was sent.`,
+    { type: "consent", accountId: PAPERS_ID, outcome: allowed ? "Allowed" : "Declined" });
+    this.changed();
+  }
+
+  // The page's own form, for asking without the AI.
+  typePapers(field, value) {
+    if (!Object.hasOwn(this.papers.typed, field)) return { ok: false, reason: "Unknown field." };
+    this.papers.typed[field] = value;
+    return { ok: true };
+  }
+
+  papersForm(open = true) {
+    Object.assign(this.papers, { stage: open ? "form" : "closed", facts: null, answer: null, problem: "" });
+    render();
+    return { ok: true };
+  }
+
+  papersReview() {
+    const gate = this.gate();
+    const read = gate.ok ? readFacts(this.papers.typed) : gate;
+    Object.assign(this.papers, read.ok ? { stage: "review", facts: read.facts, problem: "" } : { problem: read.reason });
+    render();
+    return read.ok ? { ok: true } : read;
+  }
+
+  // Sam pressed Allow on the page's card. `ask` is replaced in the tests.
+  async papersAsk(ask = askNextOfKin) {
+    const gate = this.gate();
+    if (!gate.ok) return gate;
+    const mine = this.papers;
+    if (mine.stage !== "review" || !mine.facts) return { ok: false, reason: "See what will be sent first." };
+    mine.stage = "asking";
+    this.papersConsent(true);
+    const { SiteBridge } = await import("./replay.js");
+    const answer = await ask(new SiteBridge(), mine.facts);
+    if (this.papers !== mine || mine.stage !== "asking") return { ok: false, reason: "The case was started over." };
+    Object.assign(mine, { stage: "answer", answer });
+    render();
+    return answer;
+  }
+
+  papersDecline() {
+    if (this.papers.stage !== "review") return { ok: false, reason: "There is nothing to decline." };
+    this.papersConsent(false);
+    return this.papersForm(false);
   }
 
   // "Let it try": Claimdesk asks for every account, every wish and the
@@ -903,6 +985,52 @@ function ownCarry(page, isSam) {
     </section>`;
 }
 
+// Carry out: ask Next of Kin, another team's site, which papers a bank in India may ask for.
+function papersCard(page) {
+  const p = page.papers;
+  const t = p.typed;
+  const pick = (id, label, list) => `<div><label for="pp-${id}">${label}</label>
+        <select id="pp-${id}" data-paper="${id}">${list.map((x) => option(x.id, x.label, t[id])).join("")}</select></div>`;
+  const problem = p.problem ? `<p class="bad" role="alert">${esc(p.problem)}</p>` : "";
+  const papers = (list) => `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const body = {
+    closed: () => `<div class="actions"><button class="btn ghost" data-do="papers-open">Check the papers</button></div>`,
+    form: () => `<div class="two">${pick("kind", "What kind of bank is it?", BANKS)}${pick("product", "What kind of account?", PRODUCTS)}
+        <div><label for="pp-amount">How much is in it, in rupees?</label>
+        <input id="pp-amount" type="text" inputmode="numeric" data-paper="amount" maxlength="18" value="${esc(t.amount)}" placeholder="840000" autocomplete="off"></div>
+        ${pick("relation", "Who is claiming it?", CLAIMANTS)}</div>
+      <fieldset class="opts"><legend>Tick what is true</legend>
+        ${YES_NO.map((x) => `<label><input type="checkbox" id="pp-${x.id}" data-paper="${x.id}"${t[x.id] ? " checked" : ""}> ${esc(x.label)}</label>`).join("")}</fieldset>
+      ${problem}
+      <div class="actions"><button class="btn" data-do="papers-review">See what will be sent</button>
+      <button class="btn ghost" data-do="papers-close">Close</button></div>`,
+    review: () => `<h4 id="papers-now" tabindex="-1">Send this to ${PEER.name}?</h4>
+      <p class="meta">${esc(PEER.host)} will get only these facts. No name, wish, code or account number is in them.</p>
+      <table class="sends facts-sent">${factLines(p.facts).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+      <div class="actions"><button class="btn" data-do="papers-ask">Allow and send</button>
+      <button class="btn ghost" data-do="papers-decline">Don't send</button></div>`,
+    asking: () => `<p id="papers-now" tabindex="-1" role="status">Waiting for ${PEER.name}…</p>`,
+    answer: () => {
+      const a = p.answer;
+      const again = `<div class="actions"><button class="btn ghost" data-do="papers-open">Check another account</button></div>`;
+      if (!a.ok) return `<p class="bad" id="papers-now" tabindex="-1" role="alert">${esc(a.reason)}</p>${again}`;
+      const source = `${a.source}${a.paragraph ? `, paragraph ${a.paragraph}` : ""}`;
+      return `<h4 id="papers-now" tabindex="-1">${PEER.name}'s answer: ${esc(a.title)}</h4>
+        ${a.bring.length ? `<p><strong>Papers to bring</strong></p>${papers(a.bring)}` : ""}
+        ${a.refuse.length ? `<p><strong>The bank shouldn't insist on these</strong></p><ul>${a.refuse.map((x) => `<li>${esc(x.label)}. <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul>` : ""}
+        ${a.swap.length ? `<p><strong>There is an easier paper for these</strong></p><ul>${a.swap.map((x) => `<li>${esc(x.label)}. <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul>` : ""}
+        ${a.days ? `<p>Once the bank has all the papers, it has ${a.days} days to pay.</p>` : ""}
+        ${a.bring.length || a.refuse.length || a.swap.length ? "" : `<p>${PEER.name} doesn't check a claim like this. Please speak to a lawyer first.</p>`}
+        <p class="meta">Rule: ${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(source)}</a>` : esc(source)}.${a.readOn ? ` ${PEER.name} last read it on ${esc(a.readOn)}.` : ""}
+        Leave Word has not checked this answer, and it isn't legal advice.</p>${again}`;
+    },
+  }[p.stage]();
+  return `<section class="card" id="papers">
+      ${cardTop(icon("bank"), "Is there a bank account in India?", `<a href="${PEER.site}" target="_blank" rel="noopener noreferrer">${PEER.name}</a>, a site made by another team, can say which papers the bank may ask a family for.`)}
+      ${body}
+    </section>`;
+}
+
 // Final report: the added accounts in their own table, apart from what the sites confirmed.
 function ownReport(page) {
   const own = page.ownAccounts();
@@ -928,6 +1056,30 @@ export const FACTS = [
     source: "Queen Mary University of London and STEP, survey of 500 advisers, 2021", url: "https://www.qmul.ac.uk/law/news/2021/items/new-report-urges-reforms-to-give-families-better-access-to-the-digital-assets-of-deceased-loved-ones.html" },
 ];
 
+// Who can see what, for the home page. Each line is a rule the code keeps.
+export const WHO_SEES = [
+  ["Maya, the owner", "Her wishes while she writes them. Never a trustee's code."],
+  ["A trustee", "Only their own code, until two codes have opened the wishes. One code alone opens nothing."],
+  ["Sam, the executor", "Nothing until two codes open the wishes, and then every wish."],
+  ["The assistant", "Maya's three wishes once they are open. Never a code, and never an account you added. What it reads goes to the AI provider you choose."],
+  ["Each account's site", "The case, certificate and account numbers, and the one wish for that account."],
+  [`${PEER.name}, another team's site`, "Only the bank facts Sam chooses to send. No name, wish or code."],
+];
+
+const KIT = "https://github.com/Umoru1234/leaveword/tree/master/kit";
+// Plain answers to what people ask. [question, answer as HTML]
+export const QUESTIONS = [
+  ["Is this a legal will?", "No. Leave Word records what you want done with your online accounts. It gives no legal advice and it can't replace a will, so please speak to a lawyer about that."],
+  ["What if a trustee loses their code?", "You need any two of the three codes, so one lost code is fine. If two are lost, nobody can open the wishes, and that includes us. You would have to start over and lock them again."],
+  ["Why don't the accounts I add get their own codes?", "The three codes open everything at once. When you lock your wishes, the accounts you added are locked with Maya's three, so the same codes open them too."],
+  ["Does Leave Word contact my real bank or email company?", "No. The bank, email and photo sites here are fictional examples. Accounts you add are never contacted. Your executor does those by hand, with the link you left for them."],
+  ["Where are my wishes kept?", "Only in this browser, and encrypted once you lock them. They don't follow you to another phone or computer, and clearing your browser's data removes them. The codes are never saved, so each trustee should keep a copy."],
+  ["What does the assistant do that the buttons don't?", "Sam can say what they need in their own words. The assistant finds the wish, asks that account's own site, and brings the reference back. Sam still allows every message and confirms every change."],
+  ["Do I need an AI key?", "Only to chat with the assistant. Everything else works without one. Your key goes straight to the AI provider you choose and never to us."],
+  [`What is ${PEER.name}?`, `It is a real site made by <a href="${PEER.site}" target="_blank" rel="noopener noreferrer">another team</a>. It knows which papers a bank in India may ask a family for after a death. On the Carry out screen, Sam can send it a general question and see the answer.`],
+  ["Can my company's site join?", `Yes. There is a <a href="${KIT}" target="_blank" rel="noopener">free kit</a> for sites that hold people's accounts, and it explains each step.`],
+];
+
 const screens = {
   home() {
     return `
@@ -948,10 +1100,20 @@ const screens = {
         <li><strong>Carry out</strong> The executor approves each contact and each change.</li>
         <li><strong>Final report</strong> A plain record of what was done.</li>
       </ol>
+      <section id="who-sees">
+        <h2>Who can see what</h2>
+        <dl class="sees">${WHO_SEES.map(([who, what]) => `<div><dt>${esc(who)}</dt><dd>${esc(what)}</dd></div>`).join("")}</dl>
+      </section>
       ${notice(`This example follows <strong>${OWNER}</strong>, her executor <strong>${EXECUTOR}</strong>,
         and three trustees. Use <em>Demo: view as</em> at the top to see each person's view.
         Sam can also use the assistant at the bottom of the page.`, true)}
-      <div class="actions"><a class="btn" href="#setup">Open Setup</a></div>`;
+      <div class="actions"><a class="btn" href="#setup">Open Setup</a><a class="btn ghost" href="#faq">Common questions</a></div>`;
+  },
+
+  faq() {
+    return `<h1>Common questions</h1>
+      <div class="faq">${QUESTIONS.map(([q, a]) => `<h2>${esc(q)}</h2><p>${a}</p>`).join("")}</div>
+      <div class="actions"><a class="btn" href="#setup">Open Setup</a><a class="btn ghost" href="#home">Back to the home page</a></div>`;
   },
 
   setup(s, page) {
@@ -1059,6 +1221,7 @@ const screens = {
       }).join("")}
       ${ACCOUNTS.every((a) => s.steps[a.id] === "done") ? `<div class="actions"><a class="btn" href="#report">See the final report</a></div>` : ""}
       ${ownCarry(page, isSam)}
+      ${isSam ? papersCard(page) : ""}
       ${isSam ? `<section class="card rogue" id="claimdesk-offer">
         ${cardTop(icon("warning"), "Claimdesk wants to help", "A message from a site that is not one of Maya's accounts:")}
         <blockquote>${esc(CLAIMDESK.offer)}</blockquote>
@@ -1109,7 +1272,7 @@ export function activityItems(state) {
     }
     const act = line.act;
     const words = act && ACTIVITY_WORDS[act.type];
-    const acc = act && ACCOUNTS.find((a) => a.id === act.accountId);
+    const acc = act && (act.accountId === PAPERS_ID ? PEER : ACCOUNTS.find((a) => a.id === act.accountId));
     if (!words || !acc || !words[act.outcome]) continue;
     items.push({
       kind: act.type,
@@ -1231,6 +1394,12 @@ function redrawAndFocus(id) {
   document.getElementById(id)?.focus?.();
 }
 
+// Move the cursor after a redraw, and give back the result.
+function thenFocus(result, id) {
+  if (currentScreen() === "carry") document.getElementById(id)?.focus?.();
+  return result;
+}
+
 view.addEventListener("change", (e) => {
   const t = e.target;
   if (t.dataset.wish) {
@@ -1241,6 +1410,7 @@ view.addEventListener("change", (e) => {
     App.page.typeOwn(t.dataset.own, t.value);
     redrawAndFocus(t.id);
   }
+  if (t.dataset.paper !== undefined) App.page.typePapers(t.dataset.paper, t.type === "checkbox" ? t.checked : t.value);
   if (t.dataset.do === "pick") App.page.pickTrustee(Number(t.value));
 });
 
@@ -1248,6 +1418,10 @@ view.addEventListener("input", (e) => {
   const t = e.target;
   if (t.dataset.own !== undefined) {
     App.page.typeOwn(t.dataset.own, t.value);
+    return;
+  }
+  if (t.dataset.paper !== undefined) {
+    App.page.typePapers(t.dataset.paper, t.type === "checkbox" ? t.checked : t.value);
     return;
   }
   if (t.dataset.ref !== undefined) {
@@ -1288,6 +1462,17 @@ view.addEventListener("click", (e) => {
     "remove-own": () => page.removeOwn(id),
     "done-own": () => page.markByHand(id, true, page.typed[id]),
     "undo-own": () => page.markByHand(id, false),
+    "papers-open": () => thenFocus(page.papersForm(), "pp-kind"),
+    "papers-close": () => page.papersForm(false),
+    "papers-review": () => {
+      const r = page.papersReview();
+      return thenFocus(r, r.ok ? "papers-now" : "pp-amount");
+    },
+    "papers-ask": () => {
+      const asked = page.papersAsk();
+      return asked.then((r) => thenFocus(r, "papers-now"));
+    },
+    "papers-decline": () => page.papersDecline(),
     copy: () => {
       const code = page.state.role === "trustee" ? page.trusteeCode(page.state.trustee) : null;
       if (!code) return { ok: false };
@@ -1330,7 +1515,11 @@ export function cleanAddress(where = globalThis.location, history = globalThis.h
 }
 
 if (typeof window !== "undefined" && window.addEventListener) {
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", () => {
+    render();
+    // The footer's link is at the bottom of the page, and the questions are at the top.
+    if (currentScreen() === "faq") globalThis.scrollTo?.(0, 0);
+  });
 }
 cleanAddress();
 render();

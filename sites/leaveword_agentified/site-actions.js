@@ -6,6 +6,7 @@
 // model cannot unlock the wishes, see a trustee code, write its own message to a
 // partner, or record a reference the partner did not give.
 import { App, LeaveWordPage } from "./app.js";
+import { AMOUNT_MAX, BANKS, CLAIMANTS, PRODUCTS, YES_NO } from "./next-of-kin.js";
 
 const ACCOUNT_ID = {
   type: "string",
@@ -25,6 +26,7 @@ class SiteActions {
     actions.register(SiteActions.prepareRequestAction());
     actions.register(SiteActions.recordResultAction());
     actions.register(SiteActions.finalReportAction());
+    actions.register(SiteActions.preparePapersAction());
   }
 
   static noArgs() {
@@ -91,6 +93,27 @@ class SiteActions {
       effect: "read",
       inputSchema: SiteActions.noArgs(),
       execute: () => App.page.report(),
+    };
+  }
+
+  static preparePapersAction() {
+    return {
+      name: "prepare_papers_question",
+      description: "Build a general question for Next of Kin, another team's site: which papers a bank in India may ask a family for. Takes only these facts, never a name. Ask Sam for any that are missing; do not guess. Returns requestText and partnerTool. Send requestText unchanged.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["kind", "product", "amount", "relation", ...YES_NO.map((x) => x.id)],
+        properties: {
+          kind: { type: "string", enum: BANKS.map((x) => x.id) },
+          product: { type: "string", enum: PRODUCTS.map((x) => x.id) },
+          amount: { type: "integer", minimum: 1, maximum: AMOUNT_MAX, description: "Whole rupees." },
+          relation: { type: "string", enum: CLAIMANTS.map((x) => x.id), description: "Who is claiming." },
+          ...Object.fromEntries(YES_NO.map((x) => [x.id, { type: "boolean" }])),
+        },
+      },
+      execute: (args) => App.page.preparePapersQuestion(args),
     };
   }
 }

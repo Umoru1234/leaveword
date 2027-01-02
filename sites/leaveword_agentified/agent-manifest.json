@@ -26,12 +26,13 @@
   "allowed_peers": [
     "http://localhost:8092",
     "http://localhost:8093",
-    "http://localhost:8094"
+    "http://localhost:8094",
+    "https://next-of-kin-india.netlify.app"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls only the three account sites in allowed_peers, after the visitor agrees on a card, with the exact message Leave Word's code builds. Any site may call Leave Word, which shares only two public reads: what it does and how to join."
+    "note": "Calls only the sites in allowed_peers, after the visitor agrees on a card, with the exact message Leave Word's code builds: the three account sites, and Next of Kin, another team's site, for a general question about a bank's papers. Any site may call Leave Word, which shares only two public reads: what it does and how to join."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -79,6 +80,7 @@
       "prepare_request",
       "record_result",
       "get_final_report",
+      "prepare_papers_question",
       "about_leave_word",
       "how_to_join"
     ]

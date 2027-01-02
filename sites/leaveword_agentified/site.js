@@ -204,11 +204,12 @@ export class AssistantMount {
    */
   static async consent(info) {
     // Leave Word's own check comes first: only the exact message Leave Word's code built
-    // for one account may go to that account's own site. Anything else is stopped here,
+    // for one account may go to that account's own site, and only the exact general
+    // question it built may go to Next of Kin. Anything else is stopped here,
     // before the card, and nothing is sent. The thrown reason reaches the assistant as
     // "Error from tool ...".
     if (info?.kind !== "network") {
-      const reason = "Leave Word blocked this: it only contacts the account sites, and only with the message it built.";
+      const reason = "Leave Word blocked this: it only contacts the sites on its own list, and only with the message it built.";
       App.page.noteBlocked(reason);
       throw new Error(reason);
     }
@@ -232,7 +233,9 @@ export class AssistantMount {
     if (decision === "always") {
       decision = "allow";
     }
-    if (decision === "allow") {
+    if (check.papers) {
+      App.page.papersConsent(decision === "allow");
+    } else if (decision === "allow") {
       App.page.markSent(check.accountId);
     } else {
       App.page.consentDeclined(check.accountId);

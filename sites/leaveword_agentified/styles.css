@@ -1,5 +1,5 @@
-/* Leave Word: marigold, the flower many families use to remember their dead, with deep
-   aubergine for words and buttons. Red is kept for blocked attempts and mistakes only. */
+/* Leave Word: soft ash for the large areas, with deep aubergine for words and buttons and
+   a little pale straw. Red is kept for blocked attempts and mistakes only. */
 :root {
   --ink: #2a1428;
   --ink-soft: #69586a;
@@ -7,11 +7,10 @@
   --paper: #ffffff;
   --wash: #f8f4f7;
   --accent: #4f1a47;
-  --accent-wash: #fff0c6;
+  --accent-wash: #efeaee;
   --deep: #340f2e;
-  --marigold: #f7b21c;
-  --brass: #80500a;
-  --brass-wash: #fff0c6;
+  --ash: #dfdadd;
+  --straw: #e6d3a8;
   --quiet: #f0e6ee;
   --radius: 10px;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -138,7 +137,7 @@ input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06
 /* A trustee's code */
 .code-box {
   font-family: ui-monospace, Consolas, monospace; font-size: 1.25rem; letter-spacing: .1em; line-height: 1.7;
-  padding: 1rem 1.2rem; background: var(--brass-wash); border: 1px dashed var(--brass); border-radius: 8px; margin: .25rem 0 1rem;
+  padding: 1rem 1.2rem; background: var(--accent-wash); border: 1px dashed var(--accent); border-radius: 8px; margin: .25rem 0 1rem;
   overflow-wrap: anywhere; user-select: all;
 }
 #my-code + .actions { margin: 0 0 1rem; align-items: center; }
@@ -150,7 +149,7 @@ input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06
 /* How many wishes are done */
 .progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 1.5rem; max-width: 20rem; }
 .progress i { height: 8px; border-radius: 4px; background: var(--line); }
-.progress i.on { background: var(--marigold); }
+.progress i.on { background: var(--accent); }
 
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 15.5px; }
 th, td { text-align: left; padding: .7rem .75rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -171,7 +170,7 @@ table.sends th, table.sends td { border: 0; padding: .3rem .5rem .3rem 0; }
 table.sends th { width: 9.5rem; font-weight: 400; }
 
 /* ---------- The home screen ---------- */
-.intro { background: var(--marigold); color: var(--ink); }
+.intro { background: var(--ash); color: var(--ink); }
 .intro-in {
   max-width: 64rem; margin: 0 auto; padding: 4rem 2rem;
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.75rem 4rem; align-items: center;
@@ -184,7 +183,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 .quick .actions { margin: 0 0 1rem; }
 .quick .btn { font-size: 16px; padding: .75rem 1.4rem; }
 .quick .btn.ghost { color: var(--accent); }
-.quick .btn.ghost:hover { background: #ffc94f; }
+.quick .btn.ghost:hover { background: #ebe7ea; }
 .quick details { margin-top: .8rem; font-size: 14.5px; }
 .quick summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 .quick details p { margin-top: .5rem; }
@@ -207,7 +206,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 .sealed-keys .in:nth-child(2) { animation-delay: 1.7s; }
 .sealed-state .open { animation: fade-in .4s 2.6s both; }
 .sealed-state .locked { animation: fade-out .4s 2.6s both; }
-@keyframes arrive { to { background: var(--marigold); border: 1px solid var(--marigold); color: var(--ink); font-weight: 600; } }
+@keyframes arrive { to { background: var(--straw); border: 1px solid var(--straw); color: var(--ink); font-weight: 600; } }
 @keyframes uncover { to { transform: scaleX(0); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -230,6 +229,28 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 }
 .how strong { display: block; }
 
+/* Who can see what */
+.sees { margin: 1.25rem 0 1.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0 3rem; }
+.sees div { border-top: 1px solid var(--line); padding: .85rem 0; }
+.sees dt { font-weight: 600; }
+.sees dd { margin: .15rem 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+
+/* Common questions */
+.faq h2 { margin: 1.9rem 0 .35rem; font: 600 1.1rem/1.4 var(--sans); }
+
+/* Asking Next of Kin */
+#papers fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; }
+#papers legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: .45rem; }
+#papers h4 { margin: 1rem 0 .35rem; font: 600 1.05rem/1.4 var(--sans); outline: none; }
+#papers ul { margin: 0 0 1.1rem; padding-left: 1.2rem; }
+#papers p:has(+ ul) { margin-bottom: .25rem; }
+#papers .actions { margin: 1.1rem 0 0; }
+#papers table.facts-sent th { width: 65%; }
+#papers > .row { align-items: flex-start; }
+
+.foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.75rem; margin-bottom: .75rem; font-size: 15px; }
+.foot-links a { padding: .4rem 0; }
+.foot p { margin: 0 auto .4rem; max-width: 46rem; }
 .foot { text-align: center; font-size: 13.5px; color: var(--ink-soft); padding: 1.75rem 1.25rem; border-top: 1px solid var(--line); }
 
 @media (max-width: 820px) {
@@ -259,6 +280,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
   .sealed-row { padding: .45rem 0; }
   .facts { gap: 1.5rem 1.1rem; }
   .facts p { font-size: 14.5px; }
+  .sees { grid-template-columns: 1fr; }
   main.home { padding-top: 0; }
   .two { grid-template-columns: 1fr; }
   /* A tag goes under the words, so a long wish keeps the whole width. */
@@ -300,7 +322,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 .assistant-note, #assistant-status { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-soft); }
 
 /* The runtime reads these variables. White text sits on --ns-primary and --ns-accent,
-   so both stay dark: the site's ink and its accent green. */
+   so both stay dark. */
 #agent-app {
   --ns-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --ns-bg: #ffffff;
@@ -340,7 +362,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 #agent-app .ns-devtoggle:not(.on):hover,
 #agent-app .ns-modal-close:hover { background: transparent; }
 #agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
-#agent-app .ns-consent { background: #fffbeb; }
+#agent-app .ns-consent { background: #f6f3f5; }
 #agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
 #agent-app .ns-msg { overflow-wrap: break-word; }
 #agent-app .ns-consent-actions { flex-wrap: wrap; }

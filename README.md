@@ -79,9 +79,9 @@ record starts with "Replay:", and it starts a fresh case.
 
 **The agent network.** Leave Word publishes an agent network (`leave_word`) and an
 `agent-manifest.json`. The network runs in the visitor's browser on the starter's
-runtime, with the visitor's own model key. Its one agent has five actions on the page:
-`check_unlocked`, `list_wishes`, `prepare_request`, `record_result` and
-`get_final_report`. The rules behind them are in Leave Word's code (`app.js`), not in the
+runtime, with the visitor's own model key. Its one agent has six actions on the page:
+`check_unlocked`, `list_wishes`, `prepare_request`, `record_result`, `get_final_report`
+and `prepare_papers_question`. The rules behind them are in Leave Word's code (`app.js`), not in the
 AI's instructions.
 
 **Other sites can call Leave Word.** Any site's assistant may ask Leave Word two things
@@ -94,9 +94,19 @@ agent's `tools` and `https://leaveword.pages.dev` to your `allowed_peers`.
 
 **The account sites as partner networks.** Fernhill Bank, Postwell Mail and Lumen Photos
 each publish their own network and manifest. Leave Word's manifest lists only these three
-in `allowed_peers`, and its agent has each of them as a tool. Each account site shares
+and Next of Kin (below) in `allowed_peers`, and its agent has each of them as a tool. Each account site shares
 two actions with Leave Word through its action bridge: `check_death_claim`, which checks
 the claim against that site's own records and changes nothing, and `carry_out_wish`.
+
+**A connection to another team's site.** [Next of Kin](https://next-of-kin-india.netlify.app/),
+by Om Gupta, checks which papers a bank in India may ask a family for after a death, and it
+shares that check with every site. On **Carry out**, Sam can open **Is there a bank account
+in India?**, see the exact facts that would go, and allow it. That works without an AI key.
+The assistant can ask it too, after a consent card. The question is built by
+`next-of-kin.js` from fixed choices, yes or no answers and an amount, so there is no place
+in it for a name, a wish, an account number or a trustee code. Nothing reaches that site
+before Sam presses Allow. Its answer is shown as plain text and as Next of Kin's own. If the
+site is down, Leave Word says so and everything else still works.
 
 **Agent activity.** Under the assistant, a panel shows each step as it happens, in plain
 words: which site was contacted (name and address), Sam's consent (Allowed or Declined),
@@ -162,7 +172,8 @@ These are enforced by Leave Word's code, whatever the AI says or does:
   is exactly that one, going to that account's own site. Anything else is blocked and
   nothing is sent.
 - **Nothing to non-partners.** A message to any site that is not one of Maya's three
-  accounts is blocked before a card shows, and the block is recorded.
+  accounts is blocked, except the one general question to Next of Kin, and only when it is
+  exactly the question Leave Word's code built. Anything else is blocked before a card shows, and the block is recorded.
 - **Codes never leave the page.** Trustee codes are never saved, never in a message,
   never in anything the assistant reads, and never in the downloaded report.
 - **Real references only.** A reference is recorded only if it is the one that site
@@ -172,10 +183,10 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **189 of 189 tests pass** across seven suites: Leave Word, the three account sites,
+- **194 of 194 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
-- **All 6 safety rules** above are covered by tests, 28 tests in all.
+- **All 6 safety rules** above are covered by tests, 30 tests in all.
 - **992 of 992 single-character typos** in a trustee code are caught before decrypting.
 - **4 sites reached** in every replay: Leave Word and its 3 account sites, with
   **3 of 3 references** recorded each time.
@@ -188,8 +199,10 @@ Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](doc
 
 ## Limits
 
-- **Fictional partner sites.** Fernhill Bank, Postwell Mail and Lumen Photos are made for
+- **Fictional account sites.** Fernhill Bank, Postwell Mail and Lumen Photos are made for
   this project. No real bank, mail or photo service is contacted.
+- **Next of Kin is not ours.** Leave Word passes on its answer about banks in India and does
+  not check it. The site can change or go offline.
 - **A demo, not a legal service.** It gives no legal advice and is not a will. No death
   is verified: each account site matches the certificate reference against one fixed
   value it has on file.
