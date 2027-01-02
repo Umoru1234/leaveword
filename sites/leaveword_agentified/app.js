@@ -1361,11 +1361,14 @@ let foldChosen = false;
 // Typing or pressing anything inside it counts as choosing it, so it never folds on someone using it.
 assistantFold.addEventListener("focusin", (e) => { if (e.target.id !== "assistant-summary") foldChosen = true; });
 document.getElementById("assistant-summary").addEventListener("click", () => { foldChosen = true; });
-document.getElementById("open-assistant").addEventListener("click", () => {
-  foldChosen = true;
-  assistantFold.open = true;
-  document.getElementById("assistant").scrollIntoView?.({ block: "start" });
-});
+// On the home screen, and in the footer of every screen.
+for (const id of ["open-assistant", "foot-assistant"]) {
+  document.getElementById(id).addEventListener("click", () => {
+    foldChosen = true;
+    assistantFold.open = true;
+    document.getElementById("assistant").scrollIntoView?.({ block: "start" });
+  });
+}
 
 function render() {
   const page = App.page;

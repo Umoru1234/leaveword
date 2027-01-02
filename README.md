@@ -185,7 +185,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **198 of 198 tests pass** across seven suites: Leave Word, the three account sites,
+- **199 of 199 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 30 tests in all.

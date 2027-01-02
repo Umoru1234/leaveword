@@ -2022,6 +2022,17 @@ class LeaveWordTest {
     assert.equal(cleanAddress({ hash: "#faq" }, {}), false, "The footer's link must stay on the questions.");
   }
 
+  static async testEveryScreenCanOpenTheAssistant() {
+    // Without this button, the conformance check found no way to the chat on a slow connection.
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.match(html.slice(html.indexOf('<footer class="foot">')), /<button class="link" type="button" id="foot-assistant">Open the assistant<\/button>/);
+    const fold = document.getElementById("assistant-fold");
+    LeaveWordTest.screen("setup");
+    fold.open = false;
+    document.getElementById("foot-assistant").dispatch("click");
+    assert.equal(fold.open, true);
+  }
+
   static async testFactsHaveTheirSources() {
     const { FACTS } = await import("../app.js");
     App.page.reset();
@@ -2450,6 +2461,7 @@ test("your own accounts: Sam marks them done by hand, apart from Maya's three", 
 test("why it matters: every figure links to its source, on the page and in the README", LeaveWordTest.testFactsHaveTheirSources);
 test("the headline comes first on the home screen, and \"A trustee\" opens the trustee's code", LeaveWordTest.testHeadlineOnHomeAndTrusteeButton);
 test("the assistant is folded until Sam needs it, and stays as the visitor left it", LeaveWordTest.testAssistantFoldsUntilSamNeedsIt);
+test("every screen has a button that opens the assistant", LeaveWordTest.testEveryScreenCanOpenTheAssistant);
 test("the steps at the top mark the finished ones", LeaveWordTest.testFinishedStepsAreMarked);
 test("a shared link shows a title, a description and a picture", LeaveWordTest.testSharedLinkHasAPreview);
 test("no demo labels but the view switcher and the top button; one footer line says the people are fictional", LeaveWordTest.testNoDemoLabels);
