@@ -74,6 +74,10 @@ export class AssistantMount {
         undefined,
         (origin) => App.page.siteDeclined(origin),
       );
+      // Next of Kin only reads, so it never needs a window (Leave Word's own file). It is
+      // installed after boot but loaded here: the chat works as soon as boot is done, so
+      // nothing may wait between boot and Leave Word's own consent check below.
+      const { PeerAnswer } = await import("./peer-answer.js");
       // Label the chat for the conformance check as soon as the runtime draws it.
       AssistantMount.markChatForCheck();
       // Load the runtime here, so a missing or broken runtime is reported too.
@@ -83,8 +87,6 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
-      // Next of Kin only reads, so it never needs a window (Leave Word's own file).
-      const { PeerAnswer } = await import("./peer-answer.js");
       PeerAnswer.install(booted.engine, () => App.page.papersAnswer);
       ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;

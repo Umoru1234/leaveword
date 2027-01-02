@@ -1903,6 +1903,14 @@ class LeaveWordTest {
     return { engine, Client, calls };
   }
 
+  static async testNothingWaitsBetweenTheChatAndTheConsentCheck() {
+    const source = await readFile(new URL("../site.js", import.meta.url), "utf8");
+    const from = source.indexOf('await boot("#agent-app"');
+    const to = source.indexOf("booted.engine.onConsent = AssistantMount.consent;");
+    assert.ok(from > 0 && to > from);
+    assert.ok(!source.slice(from + 6, to).includes("await"), "The chat would work before its consent check does.");
+  }
+
   static async testNextOfKinNeverOpensAWindow() {
     const { Client, calls } = LeaveWordTest.peerParts(async () => null, null);
     await assert.rejects(new Client(`https://${PEER_HOST}/bridge/action-bridge.html`).connect(true), /did not load in time/);
@@ -2382,6 +2390,7 @@ test("what other sites read never holds a wish, a code or a case detail", LeaveW
 test("the question for Next of Kin has no room for a name, a wish or a code, and always fits the card", LeaveWordTest.testPapersQuestionCannotCarryAnythingPrivate);
 test("only the exact question Leave Word built reaches Next of Kin, one card each", LeaveWordTest.testOnlyTheBuiltQuestionReachesNextOfKin);
 test("an old card for Next of Kin allows nothing once the case is started over", LeaveWordTest.testAnOldCardAllowsNothingAfterStartOver);
+test("nothing waits between the chat starting and its consent check", LeaveWordTest.testNothingWaitsBetweenTheChatAndTheConsentCheck);
 test("Next of Kin never opens a window, and the account sites keep theirs", LeaveWordTest.testNextOfKinNeverOpensAWindow);
 test("the chat gets Next of Kin's rule check even when that site's assistant fails", LeaveWordTest.testTheChatGetsTheRuleCheckEvenWhenTheirAssistantFails);
 test("the page asks Next of Kin only after Sam allows it, and shows its words as plain text", LeaveWordTest.testAskingNextOfKinFromThePage);
