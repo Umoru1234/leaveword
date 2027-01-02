@@ -122,6 +122,7 @@ export class LeaveWordPage {
     this.forget();
     this.state = this.load();
     this.typed = {};    // references Sam is typing on the Carry out screen, not saved
+    this.askPeer = askNextOfKin; // replaced in the tests
     this.flash = {};    // the latest refusal shown under an account, not saved
   }
 
@@ -137,7 +138,8 @@ export class LeaveWordPage {
     this.opened = null;
     this.busy = false;
     this.papers = { stage: "closed", typed: blankFacts(), facts: null, answer: null, problem: "" };
-    this.papersQuestion = null; // the one question built for the assistant to send, if any
+    this.papersQuestion = null; // {text, facts}: the one question the assistant may send, if any
+    this.papersAnswer = null;   // the promise of Next of Kin's answer, once Sam has allowed a question
   }
 
   load() {
@@ -527,17 +529,17 @@ export class LeaveWordPage {
     if (!gate.ok) return gate;
     const read = readFacts(typed);
     if (!read.ok) return read;
-    this.papersQuestion = questionText(read.facts);
-    return { ok: true, partnerTool: PEER.tool, partnerSite: PEER.site, requestText: this.papersQuestion };
+    this.papersQuestion = { text: questionText(read.facts), facts: read.facts };
+    return { ok: true, partnerTool: PEER.tool, partnerSite: PEER.site, requestText: this.papersQuestion.text };
   }
 
   matchPapersQuestion(text) {
     const gate = this.gate();
     if (!gate.ok) return gate;
-    if (!this.papersQuestion || text !== this.papersQuestion) {
+    if (!this.papersQuestion || text !== this.papersQuestion.text) {
       return { ok: false, reason: `Leave Word blocked this message to ${PEER.name}: it is not exactly the question Leave Word built. Nothing was sent. Call website_prepare_papers_question and send its requestText unchanged.` };
     }
-    return { ok: true, papers: true };
+    return { ok: true, papers: this.papersQuestion.facts };
   }
 
   // Sam's answer on the card, in the chat or on the page.
@@ -571,20 +573,29 @@ export class LeaveWordPage {
     return read.ok ? { ok: true } : read;
   }
 
-  // Sam pressed Allow on the page's card. `ask` is replaced in the tests.
-  async papersAsk(ask = askNextOfKin) {
+  // Sam pressed Allow on the page's card.
+  papersAsk() {
     const gate = this.gate();
     if (!gate.ok) return gate;
-    const mine = this.papers;
-    if (mine.stage !== "review" || !mine.facts) return { ok: false, reason: "See what will be sent first." };
-    mine.stage = "asking";
+    if (this.papers.stage !== "review" || !this.papers.facts) return { ok: false, reason: "See what will be sent first." };
+    return this.papersAllowed(this.papers.facts);
+  }
+
+  // Sam allowed these facts, on the page or on the chat's card. Read the site's rule check
+  // and show it on the Carry out screen. The chat uses the same answer (peer-answer.js).
+  papersAllowed(facts) {
+    const mine = { stage: "asking", typed: { ...facts, amount: String(facts.amount) }, facts, answer: null, problem: "" };
+    this.papers = mine;
     this.papersConsent(true);
-    const { SiteBridge } = await import("./replay.js");
-    const answer = await ask(new SiteBridge(), mine.facts);
-    if (this.papers !== mine || mine.stage !== "asking") return { ok: false, reason: "The case was started over." };
-    Object.assign(mine, { stage: "answer", answer });
-    render();
-    return answer;
+    this.papersAnswer = (async () => {
+      const { SiteBridge } = await import("./replay.js");
+      const answer = await this.askPeer(new SiteBridge(), facts);
+      if (this.papers !== mine || mine.stage !== "asking") return { ok: false, reason: "The case was started over." };
+      Object.assign(mine, { stage: "answer", answer });
+      render();
+      return answer;
+    })();
+    return this.papersAnswer;
   }
 
   papersDecline() {
@@ -1471,7 +1482,8 @@ view.addEventListener("click", (e) => {
     },
     "papers-ask": () => {
       const asked = page.papersAsk();
-      return asked.then((r) => thenFocus(r, "papers-now"));
+      thenFocus(asked, "papers-now");
+      return Promise.resolve(asked).then((r) => thenFocus(r, "papers-now"));
     },
     "papers-decline": () => page.papersDecline(),
     copy: () => {

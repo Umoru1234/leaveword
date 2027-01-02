@@ -45,6 +45,9 @@ export const HARD_PAPERS = ["surety", "indemnity", "legal_heir_certificate", "su
 
 export const AMOUNT_MAX = 100_000_000_000;
 
+/** How long its hidden frame may take to load: a slow phone needs a while. */
+const FRAME_READY_MS = 45_000;
+
 const has = (list, id) => list.some((x) => x.id === id);
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -82,7 +85,8 @@ export const rupees = (amount) => `Rs ${amount.toLocaleString("en-IN")}`;
 /** The exact question for the assistant to send. It fits the consent card (140 characters). */
 export function questionText(facts) {
   const said = YES_NO.map(({ id, words }) => `${words} ${yes(facts[id])}`).join(", ");
-  return `Papers? ${find(BANKS, facts.kind).words}, ${find(PRODUCTS, facts.product).words}, Rs ${facts.amount}, claimant ${facts.relation}, ${said}`;
+  // "Check papers" points its assistant at the rule check, not at the claims desks it knows.
+  return `Check papers: ${find(BANKS, facts.kind).words}, ${find(PRODUCTS, facts.product).words}, Rs ${facts.amount}, claimant ${facts.relation}, ${said}`;
 }
 
 /** The same facts as lines to read, for the page's own card. */
@@ -132,6 +136,18 @@ export function readAnswer(reply) {
   };
 }
 
+/** An answer that readAnswer() accepted, in words the assistant can pass on. */
+export function answerText(a) {
+  const lines = [`${PEER.name}'s rule check: ${a.title}.`];
+  if (a.bring.length) lines.push(`Papers to bring: ${a.bring.join("; ")}.`);
+  if (a.refuse.length) lines.push(`The bank shouldn't insist on: ${a.refuse.map((p) => `${p.label} (${p.why})`).join("; ")}`);
+  if (a.swap.length) lines.push(`An easier paper is enough for: ${a.swap.map((p) => `${p.label} (${p.why})`).join("; ")}`);
+  if (a.days) lines.push(`Once the bank has all the papers, it has ${a.days} days to pay.`);
+  if (!a.bring.length && !a.refuse.length && !a.swap.length) lines.push(`${PEER.name} doesn't check a claim like this. A lawyer should look at it first.`);
+  lines.push(`Rule: ${a.source}${a.paragraph ? `, paragraph ${a.paragraph}` : ""}. Site: ${PEER.site} Not legal advice. Sam can read the same answer on the Carry out screen.`);
+  return lines.join("\n");
+}
+
 /**
  * Ask Next of Kin without the AI: read its shared check in a hidden frame, the same way
  * the assistant's runtime does. Call it only after Sam has allowed it.
@@ -143,7 +159,7 @@ export function readAnswer(reply) {
 export async function askNextOfKin(bridge, facts) {
   try {
     const url = await bridge.bridgeUrl(PEER.site);
-    return readAnswer(await bridge.readInFrame(url, PEER.action, askArgs(facts), "Next of Kin check"));
+    return readAnswer(await bridge.readInFrame(url, PEER.action, askArgs(facts), "Next of Kin check", FRAME_READY_MS));
   } catch (error) {
     console.warn("Next of Kin did not answer", error);
     return { ok: false, reason: `${PEER.name} did not answer. It is another team's site, so it may be down. Nothing else here depends on it.` };

@@ -83,6 +83,9 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
+      // Next of Kin only reads, so it never needs a window (Leave Word's own file).
+      const { PeerAnswer } = await import("./peer-answer.js");
+      PeerAnswer.install(booted.engine, () => App.page.papersAnswer);
       ModelFallback.trace = booted.trace;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
@@ -233,8 +236,14 @@ export class AssistantMount {
     if (decision === "always") {
       decision = "allow";
     }
-    if (check.papers) {
-      App.page.papersConsent(decision === "allow");
+    // The case was started over, or locked, while this card was open: its Allow is void.
+    if (check.papers && decision === "allow" && !App.page.matchRequest(info.peerOrigin, info.requestText).ok) {
+      return "decline";
+    }
+    if (check.papers && decision === "allow") {
+      App.page.papersAllowed(check.papers);
+    } else if (check.papers) {
+      App.page.papersConsent(false);
     } else if (decision === "allow") {
       App.page.markSent(check.accountId);
     } else {

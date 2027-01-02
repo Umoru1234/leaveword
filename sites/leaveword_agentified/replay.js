@@ -59,15 +59,16 @@ export class SiteBridge {
    * :param name: The action's name.
    * :param args: Its arguments.
    * :param title: The hidden frame's title.
+   * :param readyMs: How long the frame may take to load.
    * :return: The action's result.
    */
-  async readInFrame(url, name, args, title = "Account site check (replay)") {
+  async readInFrame(url, name, args, title = "Account site check (replay)", readyMs = SiteBridge.FRAME_READY_MS) {
     const doc = this.win.document;
     const frame = doc.createElement("iframe");
     frame.hidden = true;
     frame.title = title;
     frame.sandbox = "allow-scripts allow-same-origin";
-    const connected = this.connect(() => frame.contentWindow, new URL(url).origin, SiteBridge.FRAME_READY_MS);
+    const connected = this.connect(() => frame.contentWindow, new URL(url).origin, readyMs);
     frame.src = url;
     doc.body.append(frame);
     try {

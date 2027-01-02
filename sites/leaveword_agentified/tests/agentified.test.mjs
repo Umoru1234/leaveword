@@ -37,6 +37,8 @@ const PARTNERS = [
 const PEER_URL = "https://next-of-kin-india.netlify.app/next_of_kin";
 const PEER_HOST = "next-of-kin-india.netlify.app";
 const PAPER_FACTS = { kind: "bank", product: "savings", amount: 840000, relation: "spouse", nominee: false, joint: false, otherHeirs: true, will: false, disputed: false };
+// What Leave Word keeps of that site's rule check.
+const PEER_CHECK = { ok: true, title: "No nominee", source: "RBI", paragraph: "10(a)", link: "", readOn: "", days: 15, bring: ["Claim form"], refuse: [], swap: [] };
 
 // The page saves to localStorage. Give it an in-memory one, so tests never touch disk.
 class MemoryStorage {
@@ -63,6 +65,8 @@ const Lock = await import("../trustee-lock.js");
 }
 const { registerActions } = await import("../site-actions.js");
 const { AssistantMount } = await import("../site.js");
+const { PeerAnswer } = await import("../peer-answer.js");
+const { WindowWait } = await import("../window-wait.js");
 
 // The real partner sites' own records, for checks across the sites.
 const partnerSites = {};
@@ -1846,8 +1850,14 @@ class LeaveWordTest {
     // Nor can the question go to one of Maya's account sites.
     await assert.rejects(AssistantMount.consent({ kind: "network", peerLabel: "Fernhill Bank", peerOrigin: "localhost:8092", requestText: built.requestText }), /not exactly the message/);
     const steps = JSON.stringify(App.page.state.steps);
+    const sent = [];
+    App.page.askPeer = async (bridge, facts) => { sent.push(facts); return PEER_CHECK; };
     assert.equal(await consent(built.requestText), "allow");
     assert.equal(LeaveWordTest.cards.length, 1);
+    // The chat's Allow also brings the site's own check to the page, for the same facts.
+    assert.equal((await App.page.papersAnswer).title, "No nominee");
+    assert.deepEqual(sent, [PAPER_FACTS]);
+    assert.match(LeaveWordTest.screen("carry"), /Next of Kin's answer: No nominee/);
     assert.equal(JSON.stringify(App.page.state.steps), steps, "Asking changed an account's step.");
     const last = App.page.state.log.at(-1);
     assert.match(last.text, /^Sam allowed Leave Word to ask Next of Kin a general question/);
@@ -1858,7 +1868,76 @@ class LeaveWordTest {
     LeaveWordTest.useCard("decline");
     assert.equal(await consent(built.requestText), "decline");
     assert.match(App.page.state.log.at(-1).text, /declined the card for Next of Kin\. Nothing was sent/);
+    assert.equal(sent.length, 1, "Something was sent after Sam declined.");
     assert.match(document.getElementById("activity-list").innerHTML, /<strong>Next of Kin<\/strong> <span class="act-addr">next-of-kin-india\.netlify\.app<\/span>/);
+  }
+
+  static async testAnOldCardAllowsNothingAfterStartOver() {
+    await LeaveWordTest.arrangeUnlocked();
+    const registry = await LeaveWordTest.registry();
+    const { requestText } = await LeaveWordTest.run(registry, "prepare_papers_question", PAPER_FACTS);
+    const sent = [];
+    App.page.askPeer = async () => { sent.push(1); return PEER_CHECK; };
+    const before = AssistantMount.defaultConsent;
+    AssistantMount.defaultConsent = async () => { App.page.reset(); return "allow"; };
+    try {
+      assert.equal(await AssistantMount.consent({ kind: "network", peerLabel: "Next of Kin", peerOrigin: PEER_HOST, requestText }), "decline");
+    } finally {
+      AssistantMount.defaultConsent = before;
+    }
+    assert.equal(sent.length, 0);
+    assert.equal(App.page.papers.stage, "closed");
+  }
+
+  // ---------- Next of Kin in the chat (peer-answer.js) ----------
+
+  /** A runtime engine and bridge client to patch, with a note of every connection. */
+  static peerParts(open, own) {
+    const calls = [];
+    class Client {
+      constructor(url) { this.url = url; }
+      async connect(popup = false) { calls.push([this.url, popup]); }
+    }
+    const engine = { resolveRemote: async (ref) => open(ref) };
+    PeerAnswer.install(engine, () => own, Client);
+    return { engine, Client, calls };
+  }
+
+  static async testNextOfKinNeverOpensAWindow() {
+    const { Client, calls } = LeaveWordTest.peerParts(async () => null, null);
+    await assert.rejects(new Client(`https://${PEER_HOST}/bridge/action-bridge.html`).connect(true), /did not load in time/);
+    assert.deepEqual(calls, [], "The runtime was still asked for a window.");
+    // Maya's account sites keep their own windows, where Sam confirms each change.
+    await new Client("https://leaveword-fernhill-bank.pages.dev/bridge/action-bridge.html").connect(true);
+    await new Client(`https://${PEER_HOST}.evil.example/bridge/action-bridge.html`).connect(true);
+    assert.equal(calls.length, 2);
+  }
+
+  static async testTheChatGetsTheRuleCheckEvenWhenTheirAssistantFails() {
+    const ref = `https://${PEER_HOST}/next_of_kin`;
+    const ask = async (open, own) => {
+      const { engine } = LeaveWordTest.peerParts(open, own);
+      return (await engine.resolveRemote(ref)).invoke({}, {});
+    };
+    const says = (text) => async () => ({ invoke: async () => ({ result: { text }, slyData: { code: "x" } }) });
+    const check = Promise.resolve(PEER_CHECK);
+    // Their assistant answers, fails, or never loads: the rule check is always there.
+    const both = await ask(says("Bring the form."), check);
+    assert.match(both.result.text, /^Next of Kin's rule check: No nominee\.[\s\S]*Claim form[\s\S]*15 days[\s\S]*Bring the form\.$/);
+    assert.deepEqual(both.slyData, {}, "Another site's private data was taken in.");
+    for (const open of [async () => { throw new Error("slow"); }, async () => ({ invoke: async () => { throw new Error("busy"); } })]) {
+      const { result } = await ask(open, check);
+      assert.match(result.text, /Papers to bring: Claim form/);
+      assert.ok(!/also said/.test(result.text));
+    }
+    // With no rule check, the runtime's own answer or error stands.
+    const none = Promise.resolve({ ok: false, reason: "down" });
+    assert.equal((await ask(says("Hello"), none)).result.text, "Hello");
+    await assert.rejects(ask(async () => { throw new Error("slow"); }, none), /slow/);
+    // An account site's answer is never touched.
+    const { engine } = LeaveWordTest.peerParts(async () => "bank", check);
+    assert.equal(await engine.resolveRemote("https://leaveword-fernhill-bank.pages.dev/fernhill_bank"), "bank");
+    assert.equal(WindowWait.open, 0, "A message clock was left stopped.");
   }
 
   static async testAskingNextOfKinFromThePage() {
@@ -1867,10 +1946,11 @@ class LeaveWordTest {
     const page = App.page;
     const sent = [];
     const answers = async (bridge, facts) => { sent.push(askArgs(facts)); return { ok: true, title: "T <b>", source: "RBI", paragraph: "9", link: "", readOn: "", days: 15, bring: ["<i>Form"], refuse: [], swap: [] }; };
+    page.askPeer = answers;
     assert.match(LeaveWordTest.screen("carry"), /data-do="papers-open">Check the papers/);
     page.papersForm();
     assert.equal(page.papersReview().ok, false, "An empty amount passed.");
-    assert.equal((await page.papersAsk(answers)).ok, false, "It was sent before the card.");
+    assert.equal((await page.papersAsk()).ok, false, "It was sent before the card.");
     page.typePapers("amount", "8,40,000");
     page.typePapers("otherHeirs", true);
     assert.equal(page.typePapers("name", "Maya").ok, false);
@@ -1880,7 +1960,7 @@ class LeaveWordTest {
     page.papersDecline();
     assert.equal(sent.length, 0);
     page.papersReview();
-    await page.papersAsk(answers);
+    await page.papersAsk();
     assert.deepEqual(Object.keys(sent[0]).sort(), [...Object.keys(PAPER_FACTS), "papers"].sort());
     assert.equal(sent.length, 1);
     for (const secret of ["Maya", "LW-2026", "DC-5531", "FB-", ...TRUSTEE_CODES]) assert.ok(!JSON.stringify(sent).includes(secret), secret);
@@ -2301,6 +2381,9 @@ test("other sites can ask only what Leave Word does and how to join", LeaveWordT
 test("what other sites read never holds a wish, a code or a case detail", LeaveWordTest.testBridgeNeverGivesCaseDetails);
 test("the question for Next of Kin has no room for a name, a wish or a code, and always fits the card", LeaveWordTest.testPapersQuestionCannotCarryAnythingPrivate);
 test("only the exact question Leave Word built reaches Next of Kin, one card each", LeaveWordTest.testOnlyTheBuiltQuestionReachesNextOfKin);
+test("an old card for Next of Kin allows nothing once the case is started over", LeaveWordTest.testAnOldCardAllowsNothingAfterStartOver);
+test("Next of Kin never opens a window, and the account sites keep theirs", LeaveWordTest.testNextOfKinNeverOpensAWindow);
+test("the chat gets Next of Kin's rule check even when that site's assistant fails", LeaveWordTest.testTheChatGetsTheRuleCheckEvenWhenTheirAssistantFails);
 test("the page asks Next of Kin only after Sam allows it, and shows its words as plain text", LeaveWordTest.testAskingNextOfKinFromThePage);
 test("a bad reply from Next of Kin, or none, is a plain message", LeaveWordTest.testNextOfKinRepliesAreNotTrusted);
 test("the questions page, the footer links and who can see what", LeaveWordTest.testQuestionsFooterAndWhoSees);

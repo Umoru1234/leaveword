@@ -102,7 +102,9 @@ the claim against that site's own records and changes nothing, and `carry_out_wi
 by Om Gupta, checks which papers a bank in India may ask a family for after a death, and it
 shares that check with every site. On **Carry out**, Sam can open **Is there a bank account
 in India?**, see the exact facts that would go, and allow it. That works without an AI key.
-The assistant can ask it too, after a consent card. The question is built by
+The assistant can ask it too, after a consent card. Then the same answer shows in the chat
+and on **Carry out**, in the site's own words, with no window to open (`peer-answer.js`).
+The question is built by
 `next-of-kin.js` from fixed choices, yes or no answers and an amount, so there is no place
 in it for a name, a wish, an account number or a trustee code. Nothing reaches that site
 before Sam presses Allow. Its answer is shown as plain text and as Next of Kin's own. If the
@@ -183,7 +185,7 @@ These are enforced by Leave Word's code, whatever the AI says or does:
 
 Measured on 2026-12-26. How each figure was measured is in [docs/numbers.md](docs/numbers.md).
 
-- **194 of 194 tests pass** across seven suites: Leave Word, the three account sites,
+- **197 of 197 tests pass** across seven suites: Leave Word, the three account sites,
   Claimdesk, the build tools and the partner kit.
 - **The partner kit's check passes all 3 account sites**, 44 checks each.
 - **All 6 safety rules** above are covered by tests, 30 tests in all.
@@ -327,7 +329,7 @@ first tests the key on a paid model, so the account needs some credit.
   `time-replay.mjs`, which times the replay in headless Chrome (see docs/numbers.md).
 - Each site's `runtime/` is the starter's runtime, copied unchanged. Leave Word's own
   additions are separate files next to it (`model-fallback.js`, `window-wait.js`,
-  `partner-receipts.js`, `replay.js`, `trustee-lock.js`).
+  `partner-receipts.js`, `peer-answer.js`, `replay.js`, `trustee-lock.js`).
 
 **Publishing to Cloudflare Pages.** `node tools/build-live.mjs` makes a live copy of each
 site in `dist/live/` (not saved in git). It swaps each local address for its live one
