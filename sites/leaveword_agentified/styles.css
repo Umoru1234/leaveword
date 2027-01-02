@@ -1,17 +1,18 @@
-/* Leave Word: ink on white, one green, and brass only for the trustees' codes. */
+/* Leave Word: marigold, the flower many families use to remember their dead, with deep
+   aubergine for words and buttons. Red is kept for blocked attempts and mistakes only. */
 :root {
-  --ink: #1b2528;
-  --ink-soft: #56646a;
-  --line: #dfe5e3;
+  --ink: #2a1428;
+  --ink-soft: #69586a;
+  --line: #e7dfe6;
   --paper: #ffffff;
-  --wash: #f4f7f6;
-  --accent: #2f6555;
-  --accent-wash: #eaf3ef;
-  --deep: #173a31;
-  --deep-soft: #c3d6cf;
-  --brass: #8a6418;
-  --brass-wash: #fbf4e3;
-  --brass-light: #ecc879;
+  --wash: #f8f4f7;
+  --accent: #4f1a47;
+  --accent-wash: #fff0c6;
+  --deep: #340f2e;
+  --marigold: #f7b21c;
+  --brass: #80500a;
+  --brass-wash: #fff0c6;
+  --quiet: #f0e6ee;
   --radius: 10px;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --serif: Georgia, "Times New Roman", serif;
@@ -48,7 +49,7 @@ a { color: var(--accent); text-underline-offset: .15em; }
 .role button:last-of-type { border-radius: 0 999px 999px 0; }
 .role button small { color: var(--ink-soft); }
 .role button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-.role button[aria-pressed="true"] small { color: #dcebe5; }
+.role button[aria-pressed="true"] small { color: #f3dff0; }
 
 /* The five steps. A step that is finished shows a tick. */
 .steps {
@@ -104,7 +105,7 @@ p { margin: 0 0 1.1rem; }
 
 label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin: 1rem 0 .35rem; }
 select, input[type="text"] {
-  width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid #b9c4c1; border-radius: 8px; background: var(--paper);
+  width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid #c3b4c1; border-radius: 8px; background: var(--paper);
 }
 input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
 
@@ -143,13 +144,13 @@ input.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06
 #my-code + .actions { margin: 0 0 1rem; align-items: center; }
 
 .tag { font: 600 13px/1.5 var(--sans); padding: .15rem .7rem; border-radius: 999px; background: var(--wash); color: var(--ink-soft); white-space: nowrap; }
-.tag.done { background: var(--accent-wash); color: var(--accent); }
-.tag.wait, .tag.locked { background: var(--brass-wash); color: var(--brass); }
+.tag.done { background: var(--accent); color: #fff; }
+.tag.wait, .tag.locked { background: var(--quiet); color: var(--accent); }
 
 /* How many wishes are done */
 .progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 1.5rem; max-width: 20rem; }
 .progress i { height: 8px; border-radius: 4px; background: var(--line); }
-.progress i.on { background: var(--accent); }
+.progress i.on { background: var(--marigold); }
 
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 15.5px; }
 th, td { text-align: left; padding: .7rem .75rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -170,26 +171,24 @@ table.sends th, table.sends td { border: 0; padding: .3rem .5rem .3rem 0; }
 table.sends th { width: 9.5rem; font-weight: 400; }
 
 /* ---------- The home screen ---------- */
-.intro { background: var(--deep); color: #fff; }
+.intro { background: var(--marigold); color: var(--ink); }
 .intro-in {
   max-width: 64rem; margin: 0 auto; padding: 4rem 2rem;
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.75rem 4rem; align-items: center;
 }
 .intro h1 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); }
-.intro .lead { color: var(--deep-soft); margin: 0 0 1.75rem; max-width: 34rem; }
+.intro .lead { color: #40203b; margin: 0 0 1.75rem; max-width: 34rem; }
 .quick h2 { margin: 0 0 .7rem; font: 600 15px var(--sans); }
-.quick p { margin: 0; font-size: 14.5px; color: var(--deep-soft); max-width: 34rem; }
-.quick strong { color: #fff; font-weight: 600; }
+.quick p { margin: 0; font-size: 14.5px; color: #40203b; max-width: 34rem; }
+.quick strong { color: var(--ink); font-weight: 600; }
 .quick .actions { margin: 0 0 1rem; }
-.quick .btn { background: #fff; border-color: #fff; color: var(--deep); font-size: 16px; padding: .75rem 1.4rem; }
-.quick .btn:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--accent-wash); }
-.quick .btn.ghost { background: none; color: #fff; border-color: #7fa496; }
-.quick .btn.ghost:hover { background: rgba(255, 255, 255, .1); }
+.quick .btn { font-size: 16px; padding: .75rem 1.4rem; }
+.quick .btn.ghost { color: var(--accent); }
+.quick .btn.ghost:hover { background: #ffc94f; }
 .quick details { margin-top: .8rem; font-size: 14.5px; }
 .quick summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 .quick details p { margin-top: .5rem; }
-.quick .link { color: #fff; }
-.intro :focus-visible { outline-color: #fff; }
+.quick .link { color: var(--accent); }
 
 /* The locked wishes. Two codes arrive, and the wishes can be read. Plays once. */
 .sealed { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 1.25rem 1.4rem 1.4rem; }
@@ -200,15 +199,15 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 .sealed-row .icon { width: 2rem; height: 2rem; }
 .sealed-row .icon svg { width: 16px; height: 16px; }
 .sealed-wish { position: relative; }
-.sealed-wish::after { content: ""; position: absolute; inset: 2px -4px; border-radius: 4px; background: #cfd8d5; animation: uncover .5s 2.6s both; transform-origin: right; }
+.sealed-wish::after { content: ""; position: absolute; inset: 2px -4px; border-radius: 4px; background: #dccfda; animation: uncover .5s 2.6s both; transform-origin: right; }
 .sealed-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .9rem; }
-.sealed-keys span { text-align: center; padding: .45rem .2rem; border-radius: 8px; border: 1px dashed #b9c4c1; color: var(--ink-soft); font-size: 13.5px; }
+.sealed-keys span { text-align: center; padding: .45rem .2rem; border-radius: 8px; border: 1px dashed #c3b4c1; color: var(--ink-soft); font-size: 13.5px; }
 .sealed-keys .in { animation: arrive .4s both; }
 .sealed-keys .in:nth-child(1) { animation-delay: .9s; }
 .sealed-keys .in:nth-child(2) { animation-delay: 1.7s; }
 .sealed-state .open { animation: fade-in .4s 2.6s both; }
 .sealed-state .locked { animation: fade-out .4s 2.6s both; }
-@keyframes arrive { to { background: var(--brass-wash); border: 1px solid var(--brass); color: var(--brass); font-weight: 600; } }
+@keyframes arrive { to { background: var(--marigold); border: 1px solid var(--marigold); color: var(--ink); font-weight: 600; } }
 @keyframes uncover { to { transform: scaleX(0); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -305,13 +304,13 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 #agent-app {
   --ns-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --ns-bg: #ffffff;
-  --ns-fg: #1b2528;
-  --ns-primary: #2f6555;
-  --ns-accent: #2f6555;
-  --ns-border: #dfe5e3;
+  --ns-fg: #2a1428;
+  --ns-primary: #4f1a47;
+  --ns-accent: #4f1a47;
+  --ns-border: #e7dfe6;
   --ns-panelbg: #ffffff;
-  --ns-msgbg: #f4f7f6;
-  --ns-muted: #56646a;
+  --ns-msgbg: #f8f4f7;
+  --ns-muted: #69586a;
 }
 
 .assistant-panels {
@@ -352,7 +351,7 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 body > dialog h2 { margin: 0 0 12px; font: 400 1.3rem Georgia, "Times New Roman", serif; color: var(--ink); }
 body > dialog button { margin-right: 8px; }
 .assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
-.assistant-review::backdrop { background: rgba(28, 36, 48, .35); }
+.assistant-review::backdrop { background: rgba(42, 20, 40, .35); }
 .assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 6px 16px; margin: 16px 0; }
 .assistant-review dt { color: var(--ink-soft); }
 .assistant-review dd { margin: 0; overflow-wrap: anywhere; }
@@ -361,7 +360,7 @@ body > dialog button { margin-right: 8px; }
 .assistant-review button { padding: .6rem 1.2rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font: inherit; }
 .assistant-review .assistant-decline { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
 /* site.js places the dialog over the chat's side of the screen (placeNearChat). */
-.assistant-review.assistant-review-docked { position: fixed; margin: 0; right: auto; bottom: auto; max-width: none; max-height: calc(100vh - 32px); box-shadow: 0 12px 40px rgba(28, 36, 48, .18); }
+.assistant-review.assistant-review-docked { position: fixed; margin: 0; right: auto; bottom: auto; max-width: none; max-height: calc(100vh - 32px); box-shadow: 0 12px 40px rgba(42, 20, 40, .18); }
 
 @media (max-width: 760px) {
   .assistant { padding: 0 1.25rem 2rem; }
