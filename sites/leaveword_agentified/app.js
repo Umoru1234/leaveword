@@ -1112,7 +1112,8 @@ const screens = {
 
   faq() {
     return `<h1>Common questions</h1>
-      <div class="faq">${QUESTIONS.map(([q, a]) => `<h2>${esc(q)}</h2><p>${a}</p>`).join("")}</div>
+      <p class="lead">Press a question to open its answer, and press it again to close it.</p>
+      <div class="faq">${QUESTIONS.map(([q, a]) => `<details><summary><h2>${esc(q)}</h2></summary><p>${a}</p></details>`).join("")}</div>
       <div class="actions"><a class="btn" href="#setup">Open Setup</a><a class="btn ghost" href="#home">Back to the home page</a></div>`;
   },
 

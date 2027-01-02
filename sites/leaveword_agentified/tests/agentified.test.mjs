@@ -1924,6 +1924,8 @@ class LeaveWordTest {
     for (const part of ['href="#faq"', 'href="https://github.com/Umoru1234/leaveword"', "/tree/master/kit", "isn't a will"]) assert.ok(footer.includes(part), part);
     const faq = LeaveWordTest.screen("faq");
     assert.ok(QUESTIONS.length >= 6);
+    // Each question is its own fold: closed at first, and the browser opens and closes it.
+    assert.equal(faq.split("<details><summary><h2>").length - 1, QUESTIONS.length);
     for (const [q] of QUESTIONS) assert.ok(faq.includes(q.replace(/&/g, "&amp;")), q);
     assert.equal(document.getElementById("intro").hidden, true);
     const home = LeaveWordTest.screen("home");

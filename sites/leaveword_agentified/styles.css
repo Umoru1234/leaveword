@@ -236,7 +236,23 @@ table.sends th { width: 9.5rem; font-weight: 400; }
 .sees dd { margin: .15rem 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
 
 /* Common questions */
-.faq h2 { margin: 1.9rem 0 .35rem; font: 600 1.1rem/1.4 var(--sans); }
+.faq { margin: 1.75rem 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.faq details + details { border-top: 1px solid var(--line); }
+.faq summary {
+  position: relative; display: block; cursor: pointer; list-style: none; padding: 1.05rem 3.5rem 1.05rem 1.25rem;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:hover { background: var(--wash); }
+.faq summary:focus-visible { outline-offset: -3px; }
+.faq summary h2 { margin: 0; font: 600 1.02rem/1.4 var(--sans); }
+/* A plus when closed, a minus when open. */
+.faq summary::before, .faq summary::after {
+  content: ""; position: absolute; right: 1.35rem; top: 50%; width: 14px; height: 2px; margin-top: -1px; background: var(--accent);
+}
+.faq summary::after { transform: rotate(90deg); }
+.faq details[open] > summary::after { display: none; }
+.faq details[open] > summary { background: var(--accent-wash); }
+.faq details > p { margin: 0; padding: 1rem 1.25rem 1.25rem; }
 
 /* Asking Next of Kin */
 #papers fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; }
